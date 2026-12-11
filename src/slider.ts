@@ -77,6 +77,8 @@ export class SlideConfirmSlider extends LitElement {
 	private _lastView?: SliderView;
 	/** The view that was confirmed, shown until reset even as the entity moves on. */
 	private _confirmedView?: SliderView;
+	/** isDisabled as of the last update; becoming disabled mid-slide drops the slide. */
+	private _lastDisabled = false;
 
 	/** Current progress, 0..1. Read-only; exposed for the card and tests. */
 	get progress(): number {
@@ -126,7 +128,10 @@ export class SlideConfirmSlider extends LitElement {
 
 	override disconnectedCallback(): void {
 		super.disconnectedCallback();
-		this._clearResetTimer();
+		// Home Assistant disconnects cards on view switches and in edit mode. Clearing only
+		// the timer left a confirmed slider confirmed forever on reconnect, with nothing
+		// left to reset it; start from rest instead.
+		this._reset();
 	}
 
 	protected override willUpdate(changed: PropertyValues<this>): void {
@@ -155,14 +160,18 @@ export class SlideConfirmSlider extends LitElement {
 		const view = this._view();
 		const last = this._lastView;
 		this._lastView = view;
+		const disabled = this.isDisabled;
+		const becameDisabled = disabled && !this._lastDisabled;
+		this._lastDisabled = disabled;
 		if (!last) return;
 		if (
 			!this._confirmed &&
-			(view.stateKey !== last.stateKey || view.unlisted !== last.unlisted) &&
+			(view.stateKey !== last.stateKey || view.unlisted !== last.unlisted || becameDisabled) &&
 			(this._dragging || this._progress > 0)
 		) {
-			// The entity changed state under the user's finger: what they were about to
-			// confirm is no longer what the slider would do, so drop the slide.
+			// The entity changed state under the user's finger (or the slider became
+			// disabled): what they were about to confirm is no longer what the slider
+			// would do, so drop the slide.
 			this._endDrag();
 			this._progress = 0;
 		}
@@ -269,6 +278,12 @@ export class SlideConfirmSlider extends LitElement {
 	// ---- confirm / reset ----------------------------------------------------
 
 	private _confirm(): void {
+		// Nothing fires while disabled, whichever path got here (pointer, keyboard, or a
+		// release that lands before the update that would have dropped the slide).
+		if (this.isDisabled) {
+			this._progress = 0;
+			return;
+		}
 		// The view the user slid, captured before anything re-renders.
 		const view = this._view();
 		this._confirmedView = view;

@@ -437,6 +437,63 @@ describe("slide-confirm-slider: entity awareness", () => {
 	});
 });
 
+describe("slide-confirm-slider: disabled during a slide", () => {
+	it("does not fire when the entity enters a disabled_states state mid-slide", async () => {
+		const { el, pointer, xAt, settle, events } = await mount(
+			baseConfig({ entity: "lock.front_door", disabled_states: ["jammed"] }),
+			hassWith("lock.front_door", "locked"),
+		);
+		pointer("pointerdown", xAt(0));
+		await settle();
+		pointer("pointermove", xAt(0.7));
+		await settle();
+
+		el.hass = hassWith("lock.front_door", "jammed");
+		await settle();
+		// The slide is dropped, as it is for a `states:` change mid-slide.
+		expect(el.progress).toBe(0);
+
+		pointer("pointermove", xAt(1));
+		pointer("pointerup", xAt(1));
+		await settle();
+		expect(events).toHaveLength(0);
+		expect(el.confirmed).toBe(false);
+	});
+
+	it("does not fire when the disabled property is set mid-slide", async () => {
+		const { el, pointer, xAt, settle, events } = await mount(baseConfig());
+		pointer("pointerdown", xAt(0));
+		await settle();
+		pointer("pointermove", xAt(1));
+		await settle();
+
+		el.disabled = true;
+		pointer("pointerup", xAt(1));
+		await settle();
+		expect(events).toHaveLength(0);
+		expect(el.confirmed).toBe(false);
+	});
+});
+
+describe("slide-confirm-slider: disconnect", () => {
+	it("is back at rest after being removed and re-added while confirmed", async () => {
+		// Home Assistant disconnects cards on view switches and edit mode.
+		const { el, drag } = await mount(
+			baseConfig({ entity: "lock.front_door", reset_delay: 0 }),
+			hassWith("lock.front_door", "locked"),
+		);
+		await drag(0, 1);
+		expect(el.confirmed).toBe(true);
+
+		const parent = el.parentElement!;
+		el.remove();
+		parent.append(el);
+		await el.updateComplete;
+		expect(el.confirmed).toBe(false);
+		expect(el.progress).toBe(0);
+	});
+});
+
 describe("slide-confirm-slider: show_header", () => {
 	it("hides the entity's name and icon with show_header: false", async () => {
 		const hass = hassWith("lock.front_door", "locked", { friendly_name: "Front door" });
