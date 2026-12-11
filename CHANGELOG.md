@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- A slide that started before the slider became disabled (the entity entering a
+  `disabled_states` state, or the `disabled` property) could still be finished and run
+  its action. The slide is now dropped, and nothing fires while disabled.
+- A slider that was confirmed when Home Assistant disconnected the card (switching views,
+  edit mode) stayed confirmed forever after reconnecting. It now returns to rest.
+- The handle's focus ring stayed on after every touch or click, because pressing the
+  handle focuses it. The ring now shows for keyboard use only.
+- Tapping the handle flashed the browser's tap highlight on mobile.
+- Screen readers were not told when a slide confirmed. The confirmed text is now
+  announced once through a polite status region.
+
 ## [2.2.0] – 2026-11-15
 
 ### Added
