@@ -129,9 +129,9 @@ export const themeStyles = css`
 		color: transparent;
 		background: linear-gradient(
 				100deg,
-				color-mix(in srgb, var(--_ink) 55%, transparent) 40%,
+				color-mix(in srgb, var(--_ink) 78%, transparent) 40%,
 				var(--_ink) 50%,
-				color-mix(in srgb, var(--_ink) 55%, transparent) 60%
+				color-mix(in srgb, var(--_ink) 78%, transparent) 60%
 			)
 			0 0 / 250% 100% repeat-x;
 		-webkit-background-clip: text;
@@ -170,7 +170,7 @@ export const themeStyles = css`
 	}
 
 	.theme-minimal .text {
-		color: color-mix(in srgb, var(--_ink) 45%, transparent);
+		color: color-mix(in srgb, var(--_ink) 74%, transparent);
 		font-weight: 400;
 	}
 
@@ -215,7 +215,7 @@ export const themeStyles = css`
 	}
 
 	.theme-glow .text {
-		color: color-mix(in srgb, var(--_ink) 60%, transparent);
+		color: color-mix(in srgb, var(--_ink) 75%, transparent);
 	}
 
 	.theme-glow.confirmed .track {
@@ -279,8 +279,8 @@ export const themeStyles = css`
 	}
 
 	.theme-glass .text {
-		color: rgba(255, 255, 255, 0.75);
-		text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+		color: color-mix(in srgb, var(--_ink) 85%, transparent);
+		text-shadow: 0 1px 2px color-mix(in srgb, var(--card-background-color, #000) 50%, transparent);
 	}
 
 	.theme-glass.confirmed .fill {
@@ -315,7 +315,7 @@ export const themeStyles = css`
 	}
 
 	.theme-tonal .text {
-		color: color-mix(in srgb, var(--_accent) 70%, var(--_ink));
+		color: color-mix(in srgb, var(--_accent) 50%, var(--_ink));
 	}
 
 	.theme-tonal.confirmed .fill {
@@ -360,7 +360,7 @@ export const themeStyles = css`
 	}
 
 	.theme-sunrise .text {
-		color: color-mix(in srgb, var(--_ink) 60%, transparent);
+		color: color-mix(in srgb, var(--_ink) 75%, transparent);
 	}
 
 	.theme-sunrise.confirmed .track {
@@ -396,7 +396,7 @@ export const themeStyles = css`
 	}
 
 	.theme-outline .text {
-		color: var(--_accent);
+		color: color-mix(in srgb, var(--_accent) 34%, var(--_ink));
 		text-transform: uppercase;
 		font-size: 0.8rem;
 		letter-spacing: 0.14em;
@@ -449,7 +449,7 @@ export const themeStyles = css`
 	}
 
 	.theme-soft .text {
-		color: color-mix(in srgb, var(--_ink) 40%, transparent);
+		color: color-mix(in srgb, var(--_ink) 76%, transparent);
 	}
 
 	.theme-soft.dragging .handle {
@@ -499,9 +499,9 @@ export const themeStyles = css`
 		color: transparent;
 		background: linear-gradient(
 				90deg,
-				color-mix(in srgb, var(--_ink) 25%, transparent) 35%,
+				color-mix(in srgb, var(--_ink) 45%, transparent) 35%,
 				var(--_ink) 50%,
-				color-mix(in srgb, var(--_ink) 25%, transparent) 65%
+				color-mix(in srgb, var(--_ink) 45%, transparent) 65%
 			)
 			0 0 / 300% 100% repeat-x;
 		-webkit-background-clip: text;
@@ -590,7 +590,7 @@ export const themeStyles = css`
 	}
 
 	.theme-hazard .text {
-		color: color-mix(in srgb, var(--_ink) 60%, transparent);
+		color: color-mix(in srgb, var(--_ink) 70%, transparent);
 		text-transform: uppercase;
 		letter-spacing: 0.12em;
 		font-size: 0.85rem;
@@ -656,7 +656,7 @@ export const themeStyles = css`
 	}
 
 	.theme-aurora .text {
-		color: color-mix(in srgb, var(--_ink) 60%, transparent);
+		color: color-mix(in srgb, var(--_ink) 75%, transparent);
 	}
 
 	.theme-aurora.confirmed .track::after {
