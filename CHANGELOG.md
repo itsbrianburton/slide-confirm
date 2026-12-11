@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Waiting and failure states for `reset_delay: 0`. While waiting for the entity the handle
+  holds at the far end with a soft glow and `text_pending` / `icon_pending`. If the entity
+  doesn't change within `confirm_timeout` (ms, default 30000), comes back to where it
+  started, or goes unavailable, the slider shows `text_failed` / `icon_failed` in the
+  `failed_color` where the user left the handle, then glides home. All four texts and icons
+  can be set per `states` entry. New `style` keys: `pending_color`, `failed_color`. Also in
+  the visual editor.
+
+### Changed
+
+- With `reset_delay: 0`, the 30 s cap used to reset the slider silently; it now shows the
+  failure state. An entity that comes back to its starting state, or goes unavailable, is
+  also reported as a failure instead of a success.
+
 ### Fixed
 
 - A slide that started before the slider became disabled (the entity entering a

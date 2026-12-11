@@ -27,11 +27,17 @@ export interface SlideConfirmedDetail {
 }
 
 /**
- * With `reset_delay: 0` the slider waits for the entity to change state. If
- * the action failed and the entity never changes, this cap resets it anyway so
- * it cannot show "Door Unlocked!" forever.
+ * With `reset_delay: 0` the slider waits for the entity to change state (the "pending"
+ * phase). If it doesn't within `confirm_timeout`, comes back to where it started, or goes
+ * offline, the action didn't take: the slider shows a failure where the user left the
+ * handle (FAILED_HOLD_MS), then glides home (FAILED_RETURN_MS). Input is ignored until
+ * it is home.
  */
-export const ENTITY_RESET_TIMEOUT_MS = 30_000;
+export const FAILED_HOLD_MS = 1400;
+export const FAILED_RETURN_MS = 600;
+
+/** What the slider is doing; drives the classes, texts and the status announcement. */
+export type SliderPhase = "idle" | "dragging" | "confirmed" | "pending" | "failed";
 
 /** What the slider shows and does right now: its own options, or a `states:` entry. */
 interface SliderView extends SliderStateConfig {
@@ -59,6 +65,10 @@ export class SlideConfirmSlider extends LitElement {
 	@state() private _progress = 0;
 	@state() private _dragging = false;
 	@state() private _confirmed = false;
+	/** The last action did not take (see FAILED_HOLD_MS). */
+	@state() private _failed = false;
+	/** First part of a failure: held at the far end in the failed colour. */
+	@state() private _failedHold = false;
 	/** Set for one frame when the handle's rest side flips, so it jumps instead of sliding. */
 	@state() private _instant = false;
 	/**
@@ -74,6 +84,7 @@ export class SlideConfirmSlider extends LitElement {
 	private _geometry?: TrackGeometry;
 	private _pointerId?: number;
 	private _resetTimer?: ReturnType<typeof setTimeout>;
+	private _failedTimer?: ReturnType<typeof setTimeout>;
 	private _stateAtConfirm?: string;
 	/** With `reset_delay: 0`: whether the entity has left the state it had at confirm time. */
 	private _leftConfirmState = false;
@@ -93,6 +104,15 @@ export class SlideConfirmSlider extends LitElement {
 
 	get confirmed(): boolean {
 		return this._confirmed;
+	}
+
+	get phase(): SliderPhase {
+		if (this._confirmed) {
+			return this.config?.entity && this.config.reset_delay === 0 ? "pending" : "confirmed";
+		}
+		if (this._failed) return "failed";
+		if (this._dragging) return "dragging";
+		return "idle";
 	}
 
 	/**
@@ -137,19 +157,21 @@ export class SlideConfirmSlider extends LitElement {
 		// Home Assistant disconnects cards on view switches and in edit mode. Clearing only
 		// the timer left a confirmed slider confirmed forever on reconnect, with nothing
 		// left to reset it; start from rest instead.
+		this._clearFailed();
 		this._reset();
 	}
 
 	protected override willUpdate(changed: PropertyValues<this>): void {
 		// A new config (editor live-edit) starts from rest.
 		if (changed.has("config") && changed.get("config") !== undefined) {
+			this._clearFailed();
 			this._reset();
 		}
 		if (!this.config) return;
 
 		// reset_delay: 0 waits for the entity to leave the state it had at confirm time.
 		// With `states` it also waits for a listed state, so a garage door holds the
-		// confirmed look through "opening" and lets go at "open".
+		// pending look through "opening" and lets go at "open".
 		if (
 			changed.has("hass") &&
 			this._confirmed &&
@@ -160,7 +182,17 @@ export class SlideConfirmSlider extends LitElement {
 			if (current !== this._stateAtConfirm) this._leftConfirmState = true;
 			const states = this.config.states;
 			const settled = !states || (current !== undefined && current in states);
-			if (this._leftConfirmState && settled) this._reset();
+			if (current === undefined || current === "unavailable") {
+				// Gone offline while waiting: the action can't be confirmed. Checked before
+				// `settled`, since with `states` an offline entity is never a listed state.
+				this._fail();
+			} else if (this._leftConfirmState && settled) {
+				// Back where it started (a lock that jammed and re-locked) means the action did
+				// not take; anything else is the new state. A momentary switch that turns
+				// itself back off inside one update looks the same: use reset_delay > 0 there.
+				if (current === this._stateAtConfirm) this._fail();
+				else this._reset();
+			}
 		}
 
 		const view = this._view();
@@ -216,7 +248,7 @@ export class SlideConfirmSlider extends LitElement {
 	}
 
 	private _onPointerDown(e: PointerEvent): void {
-		if (this.isDisabled || this._confirmed || this._dragging) return;
+		if (this.isDisabled || this._confirmed || this._dragging || this._failed) return;
 		if (e.pointerType === "mouse" && e.button !== 0) return;
 		e.preventDefault();
 		// preventDefault above also suppresses click-to-focus; keyboard users who click first still expect arrows to work.
@@ -271,7 +303,7 @@ export class SlideConfirmSlider extends LitElement {
 	}
 
 	private _onKeyDown(e: KeyboardEvent): void {
-		if (this.isDisabled || this._confirmed) return;
+		if (this.isDisabled || this._confirmed || this._failed) return;
 		const next = applyKey(this._progress, e.key, this._view().direction);
 		if (next === null) return;
 		e.preventDefault();
@@ -318,7 +350,10 @@ export class SlideConfirmSlider extends LitElement {
 		if (delay > 0) {
 			this._resetTimer = setTimeout(() => this._reset(), delay);
 		} else if (this.config.entity) {
-			this._resetTimer = setTimeout(() => this._reset(), ENTITY_RESET_TIMEOUT_MS);
+			this._resetTimer = setTimeout(
+				() => this._fail(),
+				this.config.confirm_timeout ?? DEFAULTS.confirm_timeout,
+			);
 		} else {
 			this._resetTimer = setTimeout(() => this._reset(), DEFAULTS.reset_delay);
 		}
@@ -329,6 +364,33 @@ export class SlideConfirmSlider extends LitElement {
 			clearTimeout(this._resetTimer);
 			this._resetTimer = undefined;
 		}
+	}
+
+	/** Hold at the far end in the failed look, then glide home and rest. */
+	private _fail(): void {
+		this._reset();
+		this._clearFailed();
+		this._progress = 1;
+		this._failed = true;
+		this._failedHold = true;
+		this._failedTimer = setTimeout(() => {
+			this._failedHold = false;
+			this._progress = 0;
+			this._failedTimer = setTimeout(() => {
+				this._failedTimer = undefined;
+				this._failed = false;
+			}, FAILED_RETURN_MS);
+		}, FAILED_HOLD_MS);
+		if (this.config.haptic) fireEvent(window, "haptic", "failure");
+	}
+
+	private _clearFailed(): void {
+		if (this._failedTimer !== undefined) {
+			clearTimeout(this._failedTimer);
+			this._failedTimer = undefined;
+		}
+		this._failed = false;
+		this._failedHold = false;
 	}
 
 	private _reset(): void {
@@ -353,10 +415,25 @@ export class SlideConfirmSlider extends LitElement {
 		const stateObj = this._stateObj;
 		const name = c.name ?? (stateObj?.attributes.friendly_name as string | undefined);
 		const prompt = view.unlisted ? this._stateText() : view.text_unconfirmed;
+		const phase = this.phase;
+		const shown =
+			phase === "pending"
+				? {
+						text: view.text_pending ?? view.text_confirmed,
+						icon: view.icon_pending ?? view.icon_confirmed,
+					}
+				: phase === "confirmed"
+					? { text: view.text_confirmed, icon: view.icon_confirmed }
+					: phase === "failed"
+						? {
+								text: view.text_failed ?? DEFAULTS.text_failed,
+								icon: view.icon_failed ?? DEFAULTS.icon_failed,
+							}
+						: { text: prompt, icon: view.icon_unconfirmed };
 
 		const vars: Record<string, string> = styleToCustomProperties(view.style);
 		if (this._trackWidth > 0) vars["--_track-w"] = `${this._trackWidth}px`;
-		if (this._geometry && (this._progress > 0 || this._confirmed)) {
+		if (this._geometry && (this._progress > 0 || this._confirmed || this._failed)) {
 			vars["--_x"] = `${translateX(this._progress, this._geometry, view.direction)}px`;
 			vars["--_p"] = `${this._progress}`;
 			if (!this._confirmed) {
@@ -382,6 +459,10 @@ export class SlideConfirmSlider extends LitElement {
 					instant: this._instant,
 					dragging: this._dragging,
 					confirmed: this._confirmed,
+					pending: phase === "pending",
+					failed: phase === "failed",
+					"failed-hold": this._failedHold,
+					returning: this._failed && !this._failedHold,
 					disabled,
 				})}
 				style=${styleMap(vars)}
@@ -403,7 +484,7 @@ export class SlideConfirmSlider extends LitElement {
 				}
 				<div class="track" part="track">
 					<div class="fill-clip"><div class="fill" part="fill"></div></div>
-					<div class="text" part="text">${this._confirmed ? view.text_confirmed : prompt}</div>
+					<div class="text" part="text">${shown.text}</div>
 					<div
 						class=${classMap({ handle: true, "pointer-focus": this._pointerFocus })}
 						part="handle"
@@ -423,13 +504,11 @@ export class SlideConfirmSlider extends LitElement {
 						@keydown=${this._onKeyDown}
 						@blur=${() => (this._pointerFocus = false)}
 					>
-						<ha-icon
-							.icon=${this._confirmed ? view.icon_confirmed : view.icon_unconfirmed}
-						></ha-icon>
+						<ha-icon .icon=${shown.icon}></ha-icon>
 					</div>
 				</div>
 				<span class="sr-only" role="status" aria-live="polite"
-					>${this._confirmed ? view.text_confirmed : ""}</span
+					>${phase === "idle" || phase === "dragging" ? "" : shown.text}</span
 				>
 			</div>
 		`;

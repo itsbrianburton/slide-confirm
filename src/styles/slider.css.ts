@@ -50,11 +50,25 @@ export const sliderStyles = css`
 		--_text-color: var(--slide-confirm-text-color, var(--primary-text-color, #212121));
 		--_font-size: var(--slide-confirm-font-size, 1rem);
 		--_fill-opacity: var(--slide-confirm-fill-opacity, 0.54);
+		--_pending-color: var(--slide-confirm-pending-color, var(--_confirmed-color));
+		--_failed-color: var(--slide-confirm-failed-color, var(--error-color, #db4437));
 
 		color: var(--_text-color);
 		margin: 8px 0;
 		user-select: none;
 		-webkit-user-select: none;
+	}
+
+	/* While waiting, the handle is a shade deeper than the confirmed colour by default: Home
+	   Assistant's light-blue primary behind the white icon is about 2.6:1, below the 3:1
+	   icons need. Guarded so WebViews without color-mix() keep the plain confirmed colour. */
+	@supports (color: color-mix(in srgb, red, blue)) {
+		.slider {
+			--_pending-color: var(
+				--slide-confirm-pending-color,
+				color-mix(in srgb, var(--_confirmed-color) 78%, black)
+			);
+		}
 	}
 
 	.header {
@@ -212,6 +226,65 @@ export const sliderStyles = css`
 		cursor: default;
 	}
 
+	/* ---- waiting for the entity (reset_delay: 0) ---- */
+	.pending .handle {
+		border-color: var(--_pending-color);
+		background-color: var(--_pending-color);
+	}
+	/* A soft glow that breathes while waiting, classic look only (the themes keep their own
+	   confirmed look). It animates opacity on a pseudo-element, which the compositor
+	   handles, so a 30 s wait costs no per-frame repaints on wall tablets. */
+	.slider:not([class*="theme-"]).pending .handle::after {
+		content: "";
+		position: absolute;
+		inset: -2px;
+		border-radius: 50%;
+		box-shadow: 0 0 8px 2px var(--_pending-color);
+		pointer-events: none;
+		opacity: 0;
+		animation: slide-confirm-pulse 1.2s ease-in-out infinite;
+	}
+	@keyframes slide-confirm-pulse {
+		50% {
+			opacity: 1;
+		}
+	}
+
+	/* ---- the action did not take ----
+	   The handle holds at the far end in the failed colour with one small shake; the track
+	   stays neutral. Then .returning glides it home while the colour eases back. Under the
+	   built-in themes their own handle styles win, so only the text and icon change there. */
+	.failed-hold .handle {
+		border-color: var(--_failed-color);
+		background-color: var(--_failed-color);
+		color: var(--_confirmed-text-color);
+	}
+	/* The shake animates transform, which is free where the handle is positioned with the
+	   translate property; older WebViews (positioned with transform) skip the shake. */
+	@supports (translate: 0) {
+		.failed-hold .handle {
+			animation: slide-confirm-shake 0.45s ease-in-out 0.05s;
+		}
+	}
+	@keyframes slide-confirm-shake {
+		25% {
+			transform: translateX(-4px);
+		}
+		75% {
+			transform: translateX(4px);
+		}
+	}
+	.returning .handle {
+		transition:
+			transform 600ms cubic-bezier(0.4, 0, 0.2, 1),
+			translate 600ms cubic-bezier(0.4, 0, 0.2, 1),
+			background-color 600ms,
+			border-color 600ms;
+	}
+	.returning .fill {
+		transition: width 600ms cubic-bezier(0.4, 0, 0.2, 1);
+	}
+
 	.disabled {
 		opacity: 0.5;
 	}
@@ -222,8 +295,14 @@ export const sliderStyles = css`
 
 	@media (prefers-reduced-motion: reduce) {
 		.handle,
-		.fill {
+		.fill,
+		.returning .handle,
+		.returning .fill {
 			transition: none;
+		}
+		.handle::after,
+		.failed-hold .handle {
+			animation: none;
 		}
 	}
 `;
