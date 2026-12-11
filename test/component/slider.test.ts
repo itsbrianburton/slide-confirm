@@ -475,6 +475,40 @@ describe("slide-confirm-slider: disabled during a slide", () => {
 	});
 });
 
+describe("slide-confirm-slider: focus and announcements", () => {
+	const ring = (handle: HTMLElement) =>
+		getComputedStyle(handle).boxShadow.includes("0px 0px 0px 3px");
+
+	it("shows the focus ring after keyboard use, not after a finger or mouse slide", async () => {
+		const { el, handle, key, drag } = await mount(baseConfig());
+		await drag(0, 0.4);
+		// pointerdown focuses the handle (so arrow keys work next), but no ring is drawn.
+		expect(el.shadowRoot!.activeElement).toBe(handle);
+		expect(ring(handle)).toBe(false);
+
+		key("ArrowRight");
+		await el.updateComplete;
+		expect(ring(handle)).toBe(true);
+	});
+
+	it("has no tap highlight on the handle", async () => {
+		const { handle } = await mount(baseConfig());
+		expect(getComputedStyle(handle).getPropertyValue("-webkit-tap-highlight-color")).toBe(
+			"rgba(0, 0, 0, 0)",
+		);
+	});
+
+	it("announces the outcome once, in a polite status region", async () => {
+		const { el, drag } = await mount(baseConfig());
+		const status = () => el.shadowRoot!.querySelector("[role=status]");
+		expect(status()?.getAttribute("aria-live")).toBe("polite");
+		expect(status()?.textContent?.trim()).toBe("");
+
+		await drag(0, 1);
+		expect(status()?.textContent?.trim()).toBe("Door Unlocked!");
+	});
+});
+
 describe("slide-confirm-slider: disconnect", () => {
 	it("is back at rest after being removed and re-added while confirmed", async () => {
 		// Home Assistant disconnects cards on view switches and edit mode.
