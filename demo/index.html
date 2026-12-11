@@ -109,6 +109,7 @@
 			// Only the icons the demo and the card's defaults use, so the bundle stays small.
 			// Add an icon here when a demo config or a card default starts using it.
 			import {
+				mdiAlertCircle,
 				mdiCheck,
 				mdiCheckCircle,
 				mdiChevronLeft,
@@ -137,6 +138,7 @@
 				"mdi:garage": mdiGarage,
 				"mdi:garage-open": mdiGarageOpen,
 				"mdi:lock": mdiLock,
+				"mdi:alert-circle": mdiAlertCircle,
 				"mdi:lock-open": mdiLockOpen,
 				"mdi:lock-open-variant": mdiLockOpenVariant,
 				"mdi:power": mdiPower,
@@ -227,6 +229,7 @@
 			// ---- a fake Home Assistant -------------------------------------------------
 			const initialStates = () => ({
 				"lock.front_door": { state: "locked", attributes: { friendly_name: "Front Door" } },
+				"lock.shed": { state: "locked", attributes: { friendly_name: "Shed" } },
 				"cover.garage": { state: "closed", attributes: { friendly_name: "Garage Door" } },
 				"input_boolean.slide_confirm": {
 					state: "off",
@@ -270,6 +273,8 @@
 				log(`hass-action (${action}) ${JSON.stringify(a)}`);
 				if (a.action !== "perform-action") return;
 				const id = a.target?.entity_id;
+				// The shed lock is out of range: it never answers, so its slider shows a failure.
+				if (id === "lock.shed") return log("lock.shed did not respond");
 				switch (a.perform_action) {
 					case "lock.unlock":
 						setState(id, "unlocking");
@@ -331,6 +336,7 @@
 								entity: "lock.front_door",
 								text_unconfirmed: "Slide to Unlock",
 								text_confirmed: "Unlocking…",
+								text_pending: "Unlocking…",
 								icon_unconfirmed: "mdi:lock",
 								icon_confirmed: "mdi:lock-open",
 								disabled_states: ["unlocked", "unlocking"],
@@ -356,6 +362,30 @@
 									action: "perform-action",
 									perform_action: "lock.lock",
 									target: { entity_id: "lock.front_door" },
+								},
+							},
+						],
+					},
+				},
+				{
+					title: "A lock that doesn't answer",
+					config: {
+						type: "custom:slide-confirm-card",
+						header: "Shed",
+						sliders: [
+							{
+								entity: "lock.shed",
+								text_unconfirmed: "Slide to Unlock",
+								text_pending: "Unlocking…",
+								text_failed: "The lock didn't respond",
+								icon_unconfirmed: "mdi:lock",
+								reset_delay: 0,
+								confirm_timeout: 4000,
+								haptic: true,
+								confirm_action: {
+									action: "perform-action",
+									perform_action: "lock.unlock",
+									target: { entity_id: "lock.shed" },
 								},
 							},
 						],

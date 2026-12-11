@@ -58,7 +58,12 @@ const KNOWN_SLIDER_KEYS: ReadonlySet<string> = new Set([
 	"icon_unconfirmed",
 	"icon_confirmed",
 	"direction",
+	"text_pending",
+	"icon_pending",
+	"text_failed",
+	"icon_failed",
 	"reset_delay",
+	"confirm_timeout",
 	"haptic",
 	"show_header",
 	"theme",
@@ -237,6 +242,15 @@ function normalizeSlider(
 	const style = normalizeStyle(input.style, `${where}.style`, warnings);
 	if (style) config.style = style;
 
+	// Waiting / failure texts: kept only when set, so configs that don't use them are unchanged.
+	for (const key of PHASE_KEYS) {
+		const value = optionalString(input[key], `${where}.${key}`);
+		if (value !== undefined) {
+			config[key] = value;
+			text[key] = value;
+		}
+	}
+
 	const name = optionalString(input.name, `${where}.name`);
 	const icon = optionalString(input.icon, `${where}.icon`);
 	const label = optionalString(input.label, `${where}.label`);
@@ -264,6 +278,20 @@ function normalizeSlider(
 	}
 	if (config.reset_delay === 0 && !entity) {
 		warnings.push(`${where}: \`reset_delay: 0\` needs \`entity\` to know when to reset`);
+	}
+	const confirmTimeout = normalizeConfirmTimeout(input.confirm_timeout, where);
+	if (confirmTimeout !== undefined) {
+		config.confirm_timeout = confirmTimeout;
+		if (!entity || config.reset_delay !== 0) {
+			warnings.push(
+				`${where}: \`confirm_timeout\` only applies with \`entity\` and \`reset_delay: 0\``,
+			);
+		}
+		if (confirmTimeout < 1000) {
+			warnings.push(
+				`${where}: \`confirm_timeout: ${confirmTimeout}\` is ${confirmTimeout} ms; did you mean ${confirmTimeout * 1000} (${confirmTimeout} s)?`,
+			);
+		}
 	}
 
 	return { config, warnings, legacy };
@@ -332,9 +360,24 @@ function normalizeStates(
 				str("icon_confirmed") ?? defaults.text.icon_confirmed ?? DEFAULTS.icon_confirmed,
 			confirm_action: confirmAction,
 		};
+		for (const key of PHASE_KEYS) {
+			const value = str(key) ?? defaults.text[key];
+			if (value !== undefined) states[state][key] = value;
+		}
 		if (style) states[state].style = style;
 	}
 	return { states, warnings };
+}
+
+/** Waiting / failure texts and icons (no v1 spelling, kept only when set). */
+const PHASE_KEYS = ["text_pending", "icon_pending", "text_failed", "icon_failed"] as const;
+
+function normalizeConfirmTimeout(value: unknown, where: string): number | undefined {
+	if (value === undefined || value === null) return undefined;
+	if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+		throw new ConfigError(`${where}.confirm_timeout must be a number of milliseconds > 0`);
+	}
+	return value;
 }
 
 function normalizeResetDelay(value: unknown, where: string): number {

@@ -71,6 +71,8 @@ const STYLE_SCHEMA: HaFormSchema[] = [
 			{ name: "text_color", selector: { text: {} } },
 			{ name: "confirmed_color", selector: { text: {} } },
 			{ name: "confirmed_text_color", selector: { text: {} } },
+			{ name: "pending_color", selector: { text: {} } },
+			{ name: "failed_color", selector: { text: {} } },
 		],
 	},
 	{ name: "fill_opacity", selector: { number: { min: 0, max: 1, step: 0.05, mode: "slider" } } },
@@ -119,6 +121,28 @@ export const SLIDER_SCHEMA: HaFormSchema[] = [
 		schema: [
 			{ name: "icon_unconfirmed", selector: { icon: {} } },
 			{ name: "icon_confirmed", selector: { icon: {} } },
+		],
+	},
+	{
+		type: "expandable",
+		name: "",
+		flatten: true,
+		title: "While waiting for the entity",
+		schema: [
+			{
+				type: "grid",
+				name: "",
+				schema: [
+					{ name: "text_pending", selector: { text: {} } },
+					{ name: "icon_pending", selector: { icon: {} } },
+					{ name: "text_failed", selector: { text: {} } },
+					{ name: "icon_failed", selector: { icon: {} } },
+				],
+			},
+			{
+				name: "confirm_timeout",
+				selector: { number: { min: 1000, step: 1000, mode: "box", unit_of_measurement: "ms" } },
+			},
 		],
 	},
 	{
@@ -190,6 +214,13 @@ const LABELS: Record<string, string> = {
 	border_radius: "Border radius",
 	font_size: "Font size",
 	fill_opacity: "Fill opacity",
+	text_pending: "Text while waiting",
+	icon_pending: "Handle icon while waiting",
+	text_failed: "Text if it doesn't respond",
+	icon_failed: "Handle icon if it doesn't respond",
+	confirm_timeout: "Give up after",
+	pending_color: "Waiting color",
+	failed_color: "Failed color",
 };
 
 const HELPERS: Record<string, string> = {
@@ -204,6 +235,10 @@ const HELPERS: Record<string, string> = {
 	font_size: "CSS size, e.g. 0.9rem.",
 	track_color: "Any CSS color, e.g. #9e9e9e or var(--divider-color).",
 	confirmed_color: "Fill and handle color after a successful slide.",
+	text_pending:
+		"Needs an entity and reset 0. Shown until the entity changes state. Defaults to the confirmed text.",
+	text_failed: "Shown if the entity doesn't change in time, comes back, or goes offline.",
+	confirm_timeout: "Milliseconds to wait for the entity before showing a failure. Default 30000.",
 };
 
 const computeLabel = (schema: { name: string }) => LABELS[schema.name] ?? schema.name;

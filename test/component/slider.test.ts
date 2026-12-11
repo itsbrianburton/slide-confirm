@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { normalizeConfig, type SliderConfig } from "../../src/config";
 import type { SlideConfirmSlider, SlideConfirmedDetail } from "../../src/slider";
+import { FAILED_HOLD_MS, FAILED_RETURN_MS } from "../../src/slider";
 import type { HomeAssistant } from "../../src/types/home-assistant";
 
 beforeAll(async () => {
@@ -437,6 +438,265 @@ describe("slide-confirm-slider: entity awareness", () => {
 	});
 });
 
+describe("slide-confirm-slider: disabled during a slide", () => {
+	it("does not fire when the entity enters a disabled_states state mid-slide", async () => {
+		const { el, pointer, xAt, settle, events } = await mount(
+			baseConfig({ entity: "lock.front_door", disabled_states: ["jammed"] }),
+			hassWith("lock.front_door", "locked"),
+		);
+		pointer("pointerdown", xAt(0));
+		await settle();
+		pointer("pointermove", xAt(0.7));
+		await settle();
+
+		el.hass = hassWith("lock.front_door", "jammed");
+		await settle();
+		// The slide is dropped, as it is for a `states:` change mid-slide.
+		expect(el.progress).toBe(0);
+
+		pointer("pointermove", xAt(1));
+		pointer("pointerup", xAt(1));
+		await settle();
+		expect(events).toHaveLength(0);
+		expect(el.confirmed).toBe(false);
+	});
+
+	it("does not fire when the disabled property is set mid-slide", async () => {
+		const { el, pointer, xAt, settle, events } = await mount(baseConfig());
+		pointer("pointerdown", xAt(0));
+		await settle();
+		pointer("pointermove", xAt(1));
+		await settle();
+
+		el.disabled = true;
+		pointer("pointerup", xAt(1));
+		await settle();
+		expect(events).toHaveLength(0);
+		expect(el.confirmed).toBe(false);
+	});
+});
+
+describe("slide-confirm-slider: focus and announcements", () => {
+	const ring = (handle: HTMLElement) =>
+		getComputedStyle(handle).boxShadow.includes("0px 0px 0px 3px");
+
+	it("shows the focus ring after keyboard use, not after a finger or mouse slide", async () => {
+		const { el, handle, key, drag } = await mount(baseConfig());
+		await drag(0, 0.4);
+		// pointerdown focuses the handle (so arrow keys work next), but no ring is drawn.
+		expect(el.shadowRoot!.activeElement).toBe(handle);
+		expect(ring(handle)).toBe(false);
+
+		key("ArrowRight");
+		await el.updateComplete;
+		expect(ring(handle)).toBe(true);
+	});
+
+	it("has no tap highlight on the handle", async () => {
+		const { handle } = await mount(baseConfig());
+		expect(getComputedStyle(handle).getPropertyValue("-webkit-tap-highlight-color")).toBe(
+			"rgba(0, 0, 0, 0)",
+		);
+	});
+
+	it("announces the outcome once, in a polite status region", async () => {
+		const { el, drag } = await mount(baseConfig());
+		const status = () => el.shadowRoot!.querySelector("[role=status]");
+		expect(status()?.getAttribute("aria-live")).toBe("polite");
+		expect(status()?.textContent?.trim()).toBe("");
+
+		await drag(0, 1);
+		expect(status()?.textContent?.trim()).toBe("Door Unlocked!");
+	});
+});
+
+describe("slide-confirm-slider: waiting and failure", () => {
+	const lock = (overrides: Partial<SliderConfig> = {}) =>
+		baseConfig({
+			entity: "lock.front_door",
+			reset_delay: 0,
+			text_pending: "Unlocking…",
+			icon_pending: "mdi:lock-clock",
+			text_failed: "No answer",
+			confirm_timeout: 5000,
+			...overrides,
+		});
+	const text = (el: SlideConfirmSlider) =>
+		el.shadowRoot!.querySelector(".text")!.textContent?.trim();
+	const status = (el: SlideConfirmSlider) =>
+		el.shadowRoot!.querySelector("[role=status]")!.textContent?.trim();
+	const locked = () => hassWith("lock.front_door", "locked");
+
+	it("shows the waiting look until the entity changes, then rests", async () => {
+		const { el, root, handle, drag } = await mount(lock(), locked());
+		await drag(0, 1);
+		expect(el.phase).toBe("pending");
+		expect(root.classList.contains("pending")).toBe(true);
+		expect(text(el)).toBe("Unlocking…");
+		expect((handle.querySelector("ha-icon") as { icon?: string }).icon).toBe("mdi:lock-clock");
+		expect(status(el)).toBe("Unlocking…");
+
+		el.hass = hassWith("lock.front_door", "unlocked");
+		await el.updateComplete;
+		expect(el.phase).toBe("idle");
+		expect(status(el)).toBe("");
+	});
+
+	it("falls back to the confirmed text and icon when no waiting text is set", async () => {
+		const { el, drag } = await mount(
+			lock({ text_pending: undefined, icon_pending: undefined }),
+			locked(),
+		);
+		await drag(0, 1);
+		expect(text(el)).toBe("Door Unlocked!");
+	});
+
+	it("a timed hold (reset_delay > 0) is confirmed, not waiting", async () => {
+		const { el, drag } = await mount(lock({ reset_delay: 500 }), locked());
+		await drag(0, 1);
+		expect(el.phase).toBe("confirmed");
+		expect(text(el)).toBe("Door Unlocked!");
+	});
+
+	it("on timeout: holds at the end in the failed look, glides home, then rests", async () => {
+		vi.useFakeTimers();
+		const { el, root, drag } = await mount(lock(), locked());
+		await drag(0, 1);
+		vi.advanceTimersByTime(4999);
+		await el.updateComplete;
+		expect(el.phase).toBe("pending");
+
+		vi.advanceTimersByTime(1);
+		await el.updateComplete;
+		expect(el.phase).toBe("failed");
+		expect(root.classList.contains("failed-hold")).toBe(true);
+		expect(el.progress).toBe(1);
+		expect(text(el)).toBe("No answer");
+		expect(status(el)).toBe("No answer");
+
+		vi.advanceTimersByTime(FAILED_HOLD_MS);
+		await el.updateComplete;
+		expect(root.classList.contains("returning")).toBe(true);
+		expect(el.progress).toBe(0);
+
+		vi.advanceTimersByTime(FAILED_RETURN_MS);
+		await el.updateComplete;
+		expect(el.phase).toBe("idle");
+		expect(text(el)).toBe("Slide to Unlock");
+	});
+
+	it("uses the 30 s default timeout when confirm_timeout is not set", async () => {
+		vi.useFakeTimers();
+		const { el, drag } = await mount(lock({ confirm_timeout: undefined }), locked());
+		await drag(0, 1);
+		vi.advanceTimersByTime(29_999);
+		await el.updateComplete;
+		expect(el.phase).toBe("pending");
+		vi.advanceTimersByTime(1);
+		await el.updateComplete;
+		expect(el.phase).toBe("failed");
+		expect(text(el)).toBe("No answer");
+	});
+
+	it("fails when the entity goes offline while waiting, with or without states", async () => {
+		const plain = await mount(lock(), locked());
+		await plain.drag(0, 1);
+		plain.el.hass = hassWith("lock.front_door", "unavailable");
+		await plain.el.updateComplete;
+		expect(plain.el.phase).toBe("failed");
+
+		const action = baseConfig().confirm_action;
+		const entry = {
+			direction: "ltr" as const,
+			text_unconfirmed: "Slide",
+			text_confirmed: "Done",
+			icon_unconfirmed: "mdi:lock",
+			icon_confirmed: "mdi:check",
+			confirm_action: action,
+		};
+		const mapped = await mount(
+			lock({ states: { locked: entry, unlocked: { ...entry, direction: "rtl" } } }),
+			locked(),
+		);
+		await mapped.drag(0, 1);
+		mapped.el.hass = hassWith("lock.front_door", "unavailable");
+		await mapped.el.updateComplete;
+		expect(mapped.el.phase).toBe("failed");
+	});
+
+	it("ignores input until the failure has played out", async () => {
+		vi.useFakeTimers();
+		const { el, pointer, xAt, drag, events } = await mount(lock(), locked());
+		await drag(0, 1);
+		vi.advanceTimersByTime(5000);
+		await el.updateComplete;
+		pointer("pointerdown", xAt(1));
+		await el.updateComplete;
+		expect(el.phase).toBe("failed");
+
+		vi.advanceTimersByTime(FAILED_HOLD_MS + FAILED_RETURN_MS);
+		await el.updateComplete;
+		await drag(0, 1);
+		expect(events).toHaveLength(2);
+	});
+
+	it("comes back at rest when disconnected mid-failure", async () => {
+		vi.useFakeTimers();
+		const { el, drag } = await mount(lock(), locked());
+		await drag(0, 1);
+		vi.advanceTimersByTime(5000);
+		await el.updateComplete;
+		const parent = el.parentElement!;
+		el.remove();
+		parent.append(el);
+		await el.updateComplete;
+		expect(el.phase).toBe("idle");
+		expect(el.progress).toBe(0);
+	});
+
+	it("fires the failure haptic when haptic is on", async () => {
+		vi.useFakeTimers();
+		const haptics: string[] = [];
+		const listener = (e: Event) => haptics.push((e as CustomEvent).detail);
+		window.addEventListener("haptic", listener);
+		const { el, drag } = await mount(lock({ haptic: true }), locked());
+		await drag(0, 1);
+		vi.advanceTimersByTime(5000);
+		await el.updateComplete;
+		window.removeEventListener("haptic", listener);
+		expect(haptics).toEqual(["success", "failure"]);
+	});
+
+	it("under a built-in theme, still shows the failure text", async () => {
+		vi.useFakeTimers();
+		const { el, drag } = await mount(lock({ theme: "ios" }), locked());
+		await drag(0, 1);
+		vi.advanceTimersByTime(5000);
+		await el.updateComplete;
+		expect(el.phase).toBe("failed");
+		expect(text(el)).toBe("No answer");
+	});
+});
+
+describe("slide-confirm-slider: disconnect", () => {
+	it("is back at rest after being removed and re-added while confirmed", async () => {
+		// Home Assistant disconnects cards on view switches and edit mode.
+		const { el, drag } = await mount(
+			baseConfig({ entity: "lock.front_door", reset_delay: 0 }),
+			hassWith("lock.front_door", "locked"),
+		);
+		await drag(0, 1);
+		expect(el.confirmed).toBe(true);
+
+		const parent = el.parentElement!;
+		el.remove();
+		parent.append(el);
+		await el.updateComplete;
+		expect(el.confirmed).toBe(false);
+		expect(el.progress).toBe(0);
+	});
+});
+
 describe("slide-confirm-slider: show_header", () => {
 	it("hides the entity's name and icon with show_header: false", async () => {
 		const hass = hassWith("lock.front_door", "locked", { friendly_name: "Front door" });
@@ -696,9 +956,16 @@ describe("slide-confirm-slider: states", () => {
 		await settle();
 		el.hass = withState("opening");
 		await settle();
+		vi.useFakeTimers();
 		el.hass = withState("closed");
 		await settle();
+		// Back where it started: the action did not take. It's shown as a failure, then rests.
 		expect(el.confirmed).toBe(false);
+		expect(el.phase).toBe("failed");
+		expect(text(el)).toBe("Failed");
+		vi.advanceTimersByTime(FAILED_HOLD_MS + FAILED_RETURN_MS);
+		await settle();
+		expect(el.phase).toBe("idle");
 		expect(text(el)).toBe("Slide to open");
 	});
 

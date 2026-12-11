@@ -41,6 +41,10 @@ export interface StyleConfig {
 	border_radius?: string | number;
 	font_size?: string | number;
 	fill_opacity?: string | number;
+	/** Handle colour while waiting for the entity. Default: the confirmed colour, a shade deeper. */
+	pending_color?: string;
+	/** Handle colour when the entity did not reach a new state. Default: `--error-color`. */
+	failed_color?: string;
 }
 
 export const STYLE_KEYS: readonly (keyof StyleConfig)[] = [
@@ -55,6 +59,8 @@ export const STYLE_KEYS: readonly (keyof StyleConfig)[] = [
 	"border_radius",
 	"font_size",
 	"fill_opacity",
+	"pending_color",
+	"failed_color",
 ];
 
 /** Service-call target, as Home Assistant accepts it. */
@@ -114,6 +120,14 @@ export interface SliderStateConfig {
 	text_confirmed: string;
 	icon_unconfirmed: string;
 	icon_confirmed: string;
+	/** With `reset_delay: 0`: shown while waiting for the entity. Default: `text_confirmed`. */
+	text_pending?: string;
+	/** With `reset_delay: 0`: handle icon while waiting. Default: `icon_confirmed`. */
+	icon_pending?: string;
+	/** With `reset_delay: 0`: shown when the entity did not reach a new state. Default "Failed". */
+	text_failed?: string;
+	/** With `reset_delay: 0`: handle icon on failure. Default `mdi:alert-circle`. */
+	icon_failed?: string;
 	confirm_action: ActionConfig;
 	/** The slider's `style` with the entry's own `style` merged over it. */
 	style?: StyleConfig;
@@ -126,6 +140,10 @@ export const STATE_KEYS: readonly (keyof SliderStateConfig)[] = [
 	"text_confirmed",
 	"icon_unconfirmed",
 	"icon_confirmed",
+	"text_pending",
+	"icon_pending",
+	"text_failed",
+	"icon_failed",
 	"confirm_action",
 	"style",
 ];
@@ -140,8 +158,18 @@ export interface SliderConfig {
 	text_confirmed: string;
 	icon_unconfirmed: string;
 	icon_confirmed: string;
+	/** Waiting / failure texts and icons; absent means the defaults (see SliderStateConfig). */
+	text_pending?: string;
+	icon_pending?: string;
+	text_failed?: string;
+	icon_failed?: string;
 	direction: SlideDirection;
 	reset_delay: number;
+	/**
+	 * With `reset_delay: 0`: how long (ms) to wait for the entity before showing a failure.
+	 * Absent means DEFAULTS.confirm_timeout.
+	 */
+	confirm_timeout?: number;
 	haptic: boolean;
 	/** `false` hides the icon / name / label row above the track. Absent means shown. */
 	show_header?: false;
@@ -177,8 +205,13 @@ export interface SliderConfigInput {
 	text_confirmed?: string;
 	icon_unconfirmed?: string;
 	icon_confirmed?: string;
+	text_pending?: string;
+	icon_pending?: string;
+	text_failed?: string;
+	icon_failed?: string;
 	direction?: SlideDirection;
 	reset_delay?: number;
+	confirm_timeout?: number;
 	haptic?: boolean;
 	show_header?: boolean;
 	theme?: SliderTheme;
@@ -200,6 +233,10 @@ export interface SliderStateInput {
 	text_confirmed?: string;
 	icon_unconfirmed?: string;
 	icon_confirmed?: string;
+	text_pending?: string;
+	icon_pending?: string;
+	text_failed?: string;
+	icon_failed?: string;
 	confirm_action?: ActionConfigInput;
 	style?: StyleConfig;
 	[extra: string]: unknown;
@@ -232,7 +269,11 @@ export interface CardConfigInput {
 export const DEFAULTS = {
 	direction: "ltr" as SlideDirection,
 	reset_delay: 1500,
+	/** ms. With `reset_delay: 0`, the wait for the entity before a failure is shown. */
+	confirm_timeout: 30_000,
 	haptic: false,
+	text_failed: "Failed",
+	icon_failed: "mdi:alert-circle",
 	text_unconfirmed: "Slide to confirm",
 	text_confirmed: "Confirmed",
 	icon_confirmed: "mdi:check",

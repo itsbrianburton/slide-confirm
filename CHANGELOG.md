@@ -4,6 +4,42 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Waiting and failure states for `reset_delay: 0`. While waiting for the entity the handle
+  holds at the far end with a soft glow and `text_pending` / `icon_pending`. If the entity
+  doesn't change within `confirm_timeout` (ms, default 30000), comes back to where it
+  started, or goes unavailable, the slider shows `text_failed` / `icon_failed` in the
+  `failed_color` where the user left the handle, then glides home. All four texts and icons
+  can be set per `states` entry. New `style` keys: `pending_color`, `failed_color`. Also in
+  the visual editor.
+
+### Changed
+
+- With `reset_delay: 0`, the 30 s cap used to reset the slider silently; it now shows the
+  failure state. An entity that comes back to its starting state, or goes unavailable, is
+  also reported as a failure instead of a success.
+
+### Fixed
+
+- A slide that started before the slider became disabled (the entity entering a
+  `disabled_states` state, or the `disabled` property) could still be finished and run
+  its action. The slide is now dropped, and nothing fires while disabled.
+- A slider that was confirmed when Home Assistant disconnected the card (switching views,
+  edit mode) stayed confirmed forever after reconnecting. It now returns to rest.
+- The handle's focus ring stayed on after every touch or click, because pressing the
+  handle focuses it. The ring now shows for keyboard use only.
+- Tapping the handle flashed the browser's tap highlight on mobile.
+- Screen readers were not told when a slide confirmed. The confirmed text is now
+  announced once through a polite status region.
+- Theme prompt text was hard to read on light dashboards: `glass` used fixed white text
+  (1.4:1 on Home Assistant's light theme), and `ios`, `minimal`, `glow`, `tonal`,
+  `sunrise`, `outline`, `soft`, `hazard` and `aurora` dimmed it below 4.5:1. Each now
+  meets 4.5:1 in light and dark while keeping its relative softness; `glass` follows the
+  theme's text colour. `scripts/theme-legibility.mjs` measures it.
+
 ## [2.2.0] – 2026-11-15
 
 ### Added
