@@ -18,6 +18,11 @@ All notable changes to this project are documented here. The format follows
 - Tapping the handle flashed the browser's tap highlight on mobile.
 - Screen readers were not told when a slide confirmed. The confirmed text is now
   announced once through a polite status region.
+- Theme prompt text was hard to read on light dashboards: `glass` used fixed white text
+  (1.4:1 on Home Assistant's light theme), and `ios`, `minimal`, `glow`, `tonal`,
+  `sunrise`, `outline`, `soft`, `hazard` and `aurora` dimmed it below 4.5:1. Each now
+  meets 4.5:1 in light and dark while keeping its relative softness; `glass` follows the
+  theme's text colour. `scripts/theme-legibility.mjs` measures it.
 
 ## [2.2.0] – 2026-11-15
 

@@ -32,5 +32,12 @@ export default tseslint.config(
 			globals: { ...globals.node },
 		},
 	},
+	{
+		// Measurement scripts run in Node and evaluate code in the page (Playwright).
+		files: ["scripts/**/*.mjs"],
+		languageOptions: {
+			globals: { ...globals.node, ...globals.browser },
+		},
+	},
 	prettier,
 );
