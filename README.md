@@ -242,7 +242,7 @@ from a theme. Bare numbers on size keys mean pixels.
 | `handle_color`         | `--slide-confirm-handle-color`         | `--card-background-color`             |
 | `handle_border_color`  | `--slide-confirm-handle-border-color`  | `--divider-color`                     |
 | `text_color`           | `--slide-confirm-text-color`           | `--primary-text-color`                |
-| `confirmed_color`      | `--slide-confirm-confirmed-color`      | `--primary-color`                     |
+| `confirmed_color`      | `--slide-confirm-confirmed-color`      | `--primary-color` (darker if light)   |
 | `confirmed_text_color` | `--slide-confirm-confirmed-text-color` | `--text-primary-color`                |
 | `fill_opacity`         | `--slide-confirm-fill-opacity`         | `0.54`                                |
 | `pending_color`        | `--slide-confirm-pending-color`        | confirmed colour, a shade deeper      |
@@ -403,8 +403,8 @@ Why it's written this way:
   tile and entity cards use (green locked, red unlocked, orange locking/unlocking), so a theme
   that restyles lock states restyles the slider too. The icon is dark on all of them: white on HA's green and orange
   is under 3:1. The colours are set per state, so the disabled states (jammed, unavailable)
-  keep the theme's own handle and icon. Any of these can be left out to keep the theme's
-  colours.
+  keep the theme's own handle and icon. While you slide, the handle blends toward the orange
+  it will hold while waiting. Any of these can be left out to keep the theme's colours.
 - **Locks that need a code:** add `data: { code: "1234" }` to each `confirm_action`.
 
 ### Garage door: one slider that opens and closes

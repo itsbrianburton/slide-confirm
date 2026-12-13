@@ -463,6 +463,8 @@ export class SlideConfirmSlider extends LitElement {
 					failed: phase === "failed",
 					"failed-hold": this._failedHold,
 					returning: this._failed && !this._failedHold,
+					// The handle lands on the waiting colour, not the confirmed one (blend target).
+					waits: !!c.entity && c.reset_delay === 0,
 					disabled,
 				})}
 				style=${styleMap(vars)}

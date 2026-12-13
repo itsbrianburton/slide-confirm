@@ -737,6 +737,46 @@ describe("slide-confirm-slider: icon and fill colours", () => {
 	});
 });
 
+describe("slide-confirm-slider: default accent legibility (#22)", () => {
+	const confirmedHandle = async (primary: string, style?: Record<string, string>) => {
+		const { el, root, handle, drag } = await mount(
+			baseConfig({ reset_delay: 60_000, ...(style ? { style } : {}) }),
+		);
+		el.parentElement!.style.setProperty("--primary-color", primary);
+		const noTransitions = document.createElement("style");
+		noTransitions.textContent = "* { transition: none !important; }";
+		root.getRootNode().appendChild(noTransitions);
+		await drag(0, 1);
+		expect(root.classList.contains("confirmed")).toBe(true);
+		return getComputedStyle(handle).backgroundColor;
+	};
+	// Computed colours can come back as oklch(...); paint one pixel to read it as sRGB.
+	const luminance = (css: string) => {
+		const ctx = document.createElement("canvas").getContext("2d")!;
+		ctx.fillStyle = css;
+		ctx.fillRect(0, 0, 1, 1);
+		const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+		const f = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+		return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+	};
+
+	it("deepens a light theme primary until white on it clears 4.5:1", async () => {
+		const bg = await confirmedHandle("#03a9f4");
+		expect(1.05 / (luminance(bg) + 0.05)).toBeGreaterThanOrEqual(4.5);
+	});
+
+	it("leaves a primary that is already dark enough as it is", async () => {
+		const bg = await confirmedHandle("#1565c0");
+		expect(Math.abs(luminance(bg) - luminance("rgb(21, 101, 192)"))).toBeLessThan(0.005);
+	});
+
+	it("uses a confirmed_color the user sets exactly as given", async () => {
+		expect(await confirmedHandle("#03a9f4", { confirmed_color: "rgb(3, 169, 244)" })).toBe(
+			"rgb(3, 169, 244)",
+		);
+	});
+});
+
 describe("slide-confirm-slider: disconnect", () => {
 	it("is back at rest after being removed and re-added while confirmed", async () => {
 		// Home Assistant disconnects cards on view switches and edit mode.

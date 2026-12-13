@@ -286,6 +286,21 @@ export const themeStyles = css`
 	.theme-glass.confirmed .fill {
 		opacity: 0.9;
 	}
+	/* Confirmed: white text on the accent, with the gradient's top kept close to the accent
+	   (the 55%-white top behind the ink colour was 1.7 to 2.0:1, issue #22). */
+	.theme-glass.confirmed .fill {
+		opacity: 1;
+		background: linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--_accent) 85%, white),
+			var(--_accent) 45%,
+			color-mix(in srgb, var(--_accent) 85%, black)
+		);
+	}
+	.theme-glass.confirmed .text {
+		color: #fff;
+		text-shadow: none;
+	}
 
 	/* ---------- tonal: Material 3 tonal track, solid accent knob ---------- */
 	.theme-tonal {
@@ -371,8 +386,9 @@ export const themeStyles = css`
 		color: #a855f7;
 	}
 
+	/* Dark text on the bright sunrise gradient: white was 3.2:1 there (issue #22). */
 	.theme-sunrise.confirmed .text {
-		color: #fff;
+		color: #1a1a1a;
 	}
 
 	/* ---------- outline: hairline track, accent knob ---------- */
@@ -464,8 +480,10 @@ export const themeStyles = css`
 			0 0 16px -2px var(--_accent);
 	}
 
+	/* The accent as text on the card colour: mixed toward the ink so it keeps 4.5:1 on light
+	   and dark cards alike (issue #22), as the tonal and outline prompts do. */
 	.theme-soft.confirmed .text {
-		color: var(--_accent);
+		color: color-mix(in srgb, var(--_accent) 55%, var(--_ink));
 	}
 
 	/* ---------- arrows: chevrons ripple toward the end ---------- */
@@ -667,8 +685,9 @@ export const themeStyles = css`
 		opacity: 0.9;
 	}
 
+	/* Dark text on the bright aurora gradient: white was 2.5 to 3.2:1 there (issue #22). */
 	.theme-aurora.confirmed .text {
-		color: #fff;
+		color: #1a1a1a;
 	}
 
 	@media (prefers-reduced-motion: reduce) {

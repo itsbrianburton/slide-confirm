@@ -60,6 +60,22 @@ export const sliderStyles = css`
 		-webkit-user-select: none;
 	}
 
+	/* The default accent (no confirmed_color set) is capped at OKLCH lightness 0.55, so white
+	   text on it clears 4.5:1 (issue #22: Home Assistant's default #03a9f4 behind white
+	   "Unlocked" is 1.7 to 2.6:1). A primary that is already dark enough is unchanged, and a
+	   colour the user sets is used exactly as given. Guarded: without relative colour syntax
+	   the accent is the plain theme colour, as before. */
+	@supports (color: oklch(from red l c h)) {
+		.slider {
+			--_confirmed-color: var(
+				--slide-confirm-confirmed-color,
+				oklch(
+					from var(--switch-checked-track-color, var(--primary-color, #03a9f4)) min(l, 0.55) c h
+				)
+			);
+		}
+	}
+
 	/* While waiting, the handle is a shade deeper than the confirmed colour by default: Home
 	   Assistant's light-blue primary behind the white icon is about 2.6:1, below the 3:1
 	   icons need. Guarded so WebViews without color-mix() keep the plain confirmed colour. */
@@ -228,6 +244,46 @@ export const sliderStyles = css`
 		background-color: var(--_confirmed-color);
 		color: var(--_confirmed-text-color);
 		cursor: default;
+	}
+
+	/* ---- the handle takes on the colour it will land on as it is slid ----
+	   Classic look. At rest the handle has its own colour; slid all the way it has the colour
+	   it is about to show (confirmed, or waiting with reset_delay: 0), so letting go at the end
+	   is no jump. In between it blends by progress (--_p), in OKLCH so the midpoints stay
+	   clean (green to orange passes through yellow, not olive). Released early, it eases back
+	   with the existing 300 ms background transition. */
+	.slider {
+		--_landing-color: var(--_confirmed-color);
+	}
+	.slider.waits {
+		--_landing-color: var(--_pending-color);
+	}
+	@supports (color: color-mix(in oklch, red, blue)) {
+		.slider:not([class*="theme-"]).dragging .handle {
+			--_blend: color-mix(
+				in oklch,
+				var(--_landing-color) calc(var(--_p, 0) * 100%),
+				var(--_handle-color)
+			);
+			background-color: var(--_blend);
+		}
+	}
+	/* The icon stays legible over the blend. Today it switches from the text colour to the
+	   confirmed text colour at the moment of confirming; here it switches once the handle has
+	   moved (15%), to dark or white by the lightness of the colour under it. An icon_color the
+	   user sets always wins. Without relative colours, the icon behaves as before. */
+	@supports (color: oklch(from red l c h)) {
+		.slider:not([class*="theme-"]).dragging .handle {
+			--_moved: clamp(0, (var(--_p, 0) - 0.15) * 1000, 1);
+			color: var(
+				--slide-confirm-icon-color,
+				color-mix(
+					in srgb,
+					oklch(from var(--_blend) clamp(0.22, (0.6 - l) * 1000, 1) 0 0) calc(var(--_moved) * 100%),
+					var(--_text-color)
+				)
+			);
+		}
 	}
 
 	/* ---- waiting for the entity (reset_delay: 0) ---- */

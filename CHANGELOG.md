@@ -22,7 +22,11 @@ All notable changes to this project are documented here. The format follows
   the static screenshot and the video link (which doesn't play inside HACS).
   `npm run gifs` re-records them from the current build (`scripts/record-gifs.mjs`).
 - README recipes: a lock and a garage door, each one slider that works both ways, with
-  waiting and failure texts.
+  waiting and failure texts, in Home Assistant's state colours.
+- Classic look: while you slide, the handle blends from its own colour toward the colour it
+  will land on (confirmed, or waiting with `reset_delay: 0`), so letting go at the end is no
+  colour jump. Its icon switches to dark or white by the colour under it once the handle has
+  moved; an `icon_color` you set always wins.
 
 ### Changed
 
@@ -31,6 +35,12 @@ All notable changes to this project are documented here. The format follows
   also reported as a failure instead of a success.
 
 ### Fixed
+
+- Confirmed-state text was hard to read in most themes (#22): white on Home Assistant's
+  default `#03a9f4` is 2.6:1. When no `confirmed_color` is set, the theme colour is now
+  capped at OKLCH lightness 0.55 (a darker theme colour is unchanged; a colour you set is
+  used as given), and `glass`, `soft`, `sunrise` and `aurora` get individual fixes. Every
+  theme now measures at least 4.6:1, light and dark.
 
 - A slide that started before the slider became disabled (the entity entering a
   `disabled_states` state, or the `disabled` property) could still be finished and run
