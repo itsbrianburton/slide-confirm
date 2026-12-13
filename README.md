@@ -20,13 +20,26 @@ shows each action the card would send. It includes the [themes](#themes), the
 
 To run it locally from a clone: `npm install`, then `npm run demo`.
 
-## Screenshot
+## In action
 
-![Screenshot](https://github.com/itsbrianburton/slide-confirm/raw/main/img/screenshot.png)
+One slider that unlocks and locks. It waits for the lock to report back before resting on the
+other side ([recipe](#lock-one-slider-that-unlocks-and-locks)):
 
-## Screencast
+![A lock slider: slide to unlock, "Unlocking…", then slide back to lock](https://github.com/itsbrianburton/slide-confirm/raw/main/img/lock.gif)
 
-https://github.com/itsbrianburton/slide-confirm/assets/29252421/086edb77-23ae-4556-b6ee-6a4669253dd2
+A garage door on a dark dashboard, waiting while the door moves
+([recipe](#garage-door-one-slider-that-opens-and-closes)):
+
+![A garage door slider opening and closing on a dark theme](https://github.com/itsbrianburton/slide-confirm/raw/main/img/garage.gif)
+
+When the lock doesn't answer, the slider says so where you left the handle, then goes back
+([waiting and failure](#waiting-and-failure)):
+
+![A lock that doesn't respond: the handle turns red at the end, then glides back](https://github.com/itsbrianburton/slide-confirm/raw/main/img/failure.gif)
+
+Let go before the end and nothing happens:
+
+![Releasing the handle half way: it springs back](https://github.com/itsbrianburton/slide-confirm/raw/main/img/release-early.gif)
 
 ## Installation
 
@@ -82,25 +95,30 @@ sliders:
 
 ### Slider options
 
-| Option             | Type                          | Default                                            | Description                                                                                                        |
-| ------------------ | ----------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `confirm_action`   | [action](#confirm_action)     |                                                    | **Required** (unless every [`states`](#states) entry has one). What happens after a successful slide.              |
-| `name`             | string                        | entity friendly name                               | Text above the slider                                                                                              |
-| `icon`             | string                        | entity icon                                        | Icon before the name, e.g. `mdi:door`                                                                              |
-| `label`            | string                        |                                                    | Secondary text next to the name                                                                                    |
-| `show_header`      | boolean                       | `true`                                             | `false` hides the icon, name and label row above the track                                                         |
-| `entity`           | string                        |                                                    | Supplies the default name and icon and enables `disabled_states` and `reset_delay: 0`                              |
-| `text_unconfirmed` | string                        | `Slide to confirm`                                 | Text on the track before confirming                                                                                |
-| `text_confirmed`   | string                        | `Confirmed`                                        | Text on the track after confirming                                                                                 |
-| `icon_unconfirmed` | string                        | `mdi:chevron-right` (`mdi:chevron-left` for `rtl`) | Icon on the handle                                                                                                 |
-| `icon_confirmed`   | string                        | `mdi:check`                                        | Icon on the handle after confirming                                                                                |
-| `direction`        | `ltr` \| `rtl`                | card `direction`                                   | `rtl` puts the handle on the right and requires a right-to-left slide                                              |
-| `reset_delay`      | integer (ms)                  | `1500`                                             | How long the confirmed state is shown. `0` holds it until the entity changes state (needs `entity`), 30 s at most. |
-| `haptic`           | boolean                       | `false`                                            | Vibrate the device on a successful slide (companion app, or browsers with **Vibrate** enabled in the user profile) |
-| `disabled_states`  | string or list                |                                                    | Grey out and disable the slider while `entity` is in one of these states                                           |
-| `states`           | map                           |                                                    | Per-state text, icons, direction, action and style, so one slider can work both ways. See [`states`](#states)      |
-| `theme`            | [theme](#themes)              | card `theme`                                       | One of the built-in looks                                                                                          |
-| `style`            | [style object](#style-object) |                                                    | Style overrides for this slider                                                                                    |
+| Option             | Type                          | Default                                            | Description                                                                                                               |
+| ------------------ | ----------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `confirm_action`   | [action](#confirm_action)     |                                                    | **Required** (unless every [`states`](#states) entry has one). What happens after a successful slide.                     |
+| `name`             | string                        | entity friendly name                               | Text above the slider                                                                                                     |
+| `icon`             | string                        | entity icon                                        | Icon before the name, e.g. `mdi:door`                                                                                     |
+| `label`            | string                        |                                                    | Secondary text next to the name                                                                                           |
+| `show_header`      | boolean                       | `true`                                             | `false` hides the icon, name and label row above the track                                                                |
+| `entity`           | string                        |                                                    | Supplies the default name and icon and enables `disabled_states` and `reset_delay: 0`                                     |
+| `text_unconfirmed` | string                        | `Slide to confirm`                                 | Text on the track before confirming                                                                                       |
+| `text_confirmed`   | string                        | `Confirmed`                                        | Text on the track after confirming                                                                                        |
+| `icon_unconfirmed` | string                        | `mdi:chevron-right` (`mdi:chevron-left` for `rtl`) | Icon on the handle                                                                                                        |
+| `icon_confirmed`   | string                        | `mdi:check`                                        | Icon on the handle after confirming                                                                                       |
+| `direction`        | `ltr` \| `rtl`                | card `direction`                                   | `rtl` puts the handle on the right and requires a right-to-left slide                                                     |
+| `reset_delay`      | integer (ms)                  | `1500`                                             | How long the confirmed state is shown. `0` waits for the entity instead; see [Waiting and failure](#waiting-and-failure). |
+| `text_pending`     | string                        | `text_confirmed`                                   | With `reset_delay: 0`: text while waiting for the entity                                                                  |
+| `icon_pending`     | string                        | `icon_confirmed`                                   | With `reset_delay: 0`: handle icon while waiting                                                                          |
+| `text_failed`      | string                        | `Failed`                                           | With `reset_delay: 0`: text when the entity did not change                                                                |
+| `icon_failed`      | string                        | `mdi:alert-circle`                                 | With `reset_delay: 0`: handle icon when the entity did not change                                                         |
+| `confirm_timeout`  | integer (ms)                  | `30000`                                            | With `reset_delay: 0`: how long to wait for the entity before showing a failure                                           |
+| `haptic`           | boolean                       | `false`                                            | Vibrate the device on a successful slide (companion app, or browsers with **Vibrate** enabled in the user profile)        |
+| `disabled_states`  | string or list                |                                                    | Grey out and disable the slider while `entity` is in one of these states                                                  |
+| `states`           | map                           |                                                    | Per-state text, icons, direction, action and style, so one slider can work both ways. See [`states`](#states)             |
+| `theme`            | [theme](#themes)              | card `theme`                                       | One of the built-in looks                                                                                                 |
+| `style`            | [style object](#style-object) |                                                    | Style overrides for this slider                                                                                           |
 
 ### `confirm_action`
 
@@ -130,7 +148,7 @@ The v1 shape (`action: call-service` with `service:`) and the Developer Tools sh
 One slider that changes with its entity: a garage door slider that opens when the door is
 closed and closes when it is open. Each key is an entity state; its value can set
 `direction`, `text_unconfirmed`, `text_confirmed`, `icon_unconfirmed`, `icon_confirmed`,
-`confirm_action` and `style`. Anything an entry leaves out comes from the slider's own options;
+`text_pending`, `icon_pending`, `text_failed`, `icon_failed`, `confirm_action` and `style`. Anything an entry leaves out comes from the slider's own options;
 an entry's `style` is merged over the slider's. Needs `entity`.
 
 ```yaml
@@ -172,12 +190,42 @@ full slide.
   the door is already in, never the opposite one.
 - **If the entity changes state mid-slide**, the slide is dropped: the handle returns to rest
   and nothing runs, even if you finish the gesture.
-- **With `reset_delay: 0`** the confirmed text stays up while the door moves and clears once it
-  reaches a listed state, with the handle already on its new resting side. The usual 30 s cap
-  still applies.
+- **With `reset_delay: 0`** the slider waits while the door moves and clears once it reaches a
+  listed state, with the handle already on its new resting side. Give each entry its own
+  `text_pending` ("Opening…", "Closing…"); see [Waiting and failure](#waiting-and-failure).
 - Covers without a position sensor often report only `unknown` or an assumed state. For those,
   add an `unknown:` entry with `confirm_action` set to `cover.toggle`, or keep two separate
   sliders.
+
+### Waiting and failure
+
+With `reset_delay: 0` and an `entity`, a confirmed slider waits for the entity to actually
+change instead of resetting on a timer:
+
+- **Waiting:** the handle stays at the far end, a shade deeper than the confirmed colour, with a
+  soft glow that breathes, and the track shows `text_pending` (default: `text_confirmed`).
+- **Success:** the entity reaches a new state (with [`states`](#states), a listed one). The slider
+  rests, on the new side if that state's `direction` differs.
+- **Failure:** the entity doesn't change within `confirm_timeout` (default 30 s), comes back to
+  the state it started in (a lock that jammed and re-locked), or goes `unavailable`. The handle
+  holds at the far end in the failed colour with one small shake and shows `text_failed`, then
+  glides home. With `haptic: true` it also fires Home Assistant's `failure` haptic.
+
+```yaml
+- entity: lock.front_door
+  reset_delay: 0
+  confirm_timeout: 15000
+  text_pending: Unlocking…
+  text_failed: The lock didn't respond
+  confirm_action:
+    action: perform-action
+    perform_action: lock.unlock
+    target: { entity_id: lock.front_door }
+```
+
+The outcome is announced to screen readers. Under a built-in [theme](#themes) the theme keeps
+its own handle look; only the text and icon change. A switch that turns itself straight back
+off (a momentary relay) looks like "came back"; use a `reset_delay` above 0 for those.
 
 ### Style object
 
@@ -197,6 +245,10 @@ from a theme. Bare numbers on size keys mean pixels.
 | `confirmed_color`      | `--slide-confirm-confirmed-color`      | `--primary-color`                     |
 | `confirmed_text_color` | `--slide-confirm-confirmed-text-color` | `--text-primary-color`                |
 | `fill_opacity`         | `--slide-confirm-fill-opacity`         | `0.54`                                |
+| `pending_color`        | `--slide-confirm-pending-color`        | confirmed colour, a shade deeper      |
+| `failed_color`         | `--slide-confirm-failed-color`         | `--error-color`                       |
+| `icon_color`           | `--slide-confirm-icon-color`           | the slider's text colour              |
+| `fill_color`           | `--slide-confirm-fill-color`           | `confirmed_color`                     |
 
 ```yaml
 type: custom:slide-confirm-card
@@ -262,8 +314,8 @@ sliders:
 ### Lock that shows its state
 
 The slider takes its name and icon from the lock, is disabled while the door is already
-unlocked, and stays in the confirmed position until the lock reports the new state (useful for
-locks that take a few seconds).
+unlocked, and waits at the far end until the lock reports the new state, showing a failure if
+it doesn't within 20 s (useful for locks that take a few seconds).
 
 ```yaml
 type: custom:slide-confirm-card
@@ -275,6 +327,8 @@ sliders:
     icon_confirmed: mdi:lock-open
     disabled_states: [unlocked, unlocking, unavailable]
     reset_delay: 0
+    confirm_timeout: 20000
+    text_failed: The lock didn't respond
     haptic: true
     confirm_action:
       action: perform-action
@@ -283,10 +337,129 @@ sliders:
         entity_id: lock.front_door
 ```
 
-### Garage door with one slider
+### Lock: one slider that unlocks and locks
 
-See [`states`](#states). If you prefer one slider per direction, use two sliders with opposite
-`direction`:
+The handle rests on the left while locked (slide right to unlock) and on the right while
+unlocked (slide left to lock). It waits for the lock and says so, and shows a failure if the
+lock doesn't answer. Replace `lock.front_door` in the three places it appears.
+
+```yaml
+type: custom:slide-confirm-card
+sliders:
+  - entity: lock.front_door
+    reset_delay: 0
+    confirm_timeout: 20000
+    text_failed: The lock didn't respond
+    icon_unconfirmed: mdi:lock-alert # shown while jammed, unavailable, …
+    haptic: true
+    style: { fill_opacity: 0.4 } # keeps "Unlocking…" readable over the fill on dark dashboards
+    states:
+      locked:
+        text_unconfirmed: Slide to unlock
+        text_pending: Unlocking…
+        icon_pending: mdi:lock-clock
+        icon_unconfirmed: mdi:lock
+        style:
+          handle_color: var(--state-lock-locked-color)
+          icon_color: "#1a1a1a"
+          confirmed_text_color: "#1a1a1a"
+          pending_color: var(--state-lock-unlocking-color)
+          confirmed_color: var(--state-lock-unlocking-color)
+          fill_color: var(--state-lock-unlocking-color)
+        confirm_action:
+          action: perform-action
+          perform_action: lock.unlock
+          target: { entity_id: lock.front_door }
+      unlocked:
+        direction: rtl
+        text_unconfirmed: Slide to lock
+        text_pending: Locking…
+        icon_pending: mdi:lock-clock
+        icon_unconfirmed: mdi:lock-open-variant
+        style:
+          handle_color: var(--state-lock-unlocked-color)
+          icon_color: "#1a1a1a"
+          confirmed_text_color: "#1a1a1a"
+          pending_color: var(--state-lock-locking-color)
+          confirmed_color: var(--state-lock-locking-color)
+          fill_color: var(--state-lock-locking-color)
+        confirm_action:
+          action: perform-action
+          perform_action: lock.lock
+          target: { entity_id: lock.front_door }
+```
+
+Why it's written this way:
+
+- **Only `locked` and `unlocked` are listed.** `locking`, `unlocking`, `jammed`, `open`,
+  `unavailable` and `unknown` disable the slider and show Home Assistant's own state text, so
+  an offline lock never looks locked and can't be slid. The slider's own `icon_unconfirmed`
+  is what shows in those states, so it's a warning icon rather than a chevron.
+- **Each state has its own explicit service** (`lock.unlock` / `lock.lock`, never a toggle), so
+  a stale state can only ever repeat the command the lock is already in.
+- **The waiting icon** (`icon_pending`) replaces the default checkmark, which would read as
+  "done" while the lock is still working.
+- **Colours are Home Assistant's own** lock state colours, the `--state-lock-*` variables its
+  tile and entity cards use (green locked, red unlocked, orange locking/unlocking), so a theme
+  that restyles lock states restyles the slider too. The icon is dark on all of them: white on HA's green and orange
+  is under 3:1. The colours are set per state, so the disabled states (jammed, unavailable)
+  keep the theme's own handle and icon. Any of these can be left out to keep the theme's
+  colours.
+- **Locks that need a code:** add `data: { code: "1234" }` to each `confirm_action`.
+
+### Garage door: one slider that opens and closes
+
+Same pattern for a cover. `opening` and `closing` aren't listed, so the slider waits while the
+door moves and is disabled if you come back mid-travel. Garage doors are slow, so the timeout
+is longer. The colours are Home Assistant's cover colours (`--state-inactive-color` closed,
+`--state-cover-active-color` open and while moving), with dark icons as in the lock recipe.
+
+```yaml
+type: custom:slide-confirm-card
+sliders:
+  - entity: cover.garage_door
+    reset_delay: 0
+    confirm_timeout: 60000
+    text_failed: The door didn't move
+    icon_unconfirmed: mdi:garage-alert # shown while opening, closing, unavailable, …
+    style: # Home Assistant's cover colours: blue while moving
+      pending_color: var(--state-cover-active-color)
+      confirmed_color: var(--state-cover-active-color)
+      fill_color: var(--state-cover-active-color)
+      fill_opacity: 0.4
+    states:
+      closed:
+        text_unconfirmed: Slide to open
+        text_pending: Opening…
+        icon_pending: mdi:timer-sand
+        icon_unconfirmed: mdi:garage
+        style:
+          handle_color: var(--state-inactive-color)
+          icon_color: "#1a1a1a"
+          confirmed_text_color: "#1a1a1a"
+        confirm_action:
+          action: perform-action
+          perform_action: cover.open_cover
+          target: { entity_id: cover.garage_door }
+      open:
+        direction: rtl
+        text_unconfirmed: Slide to close
+        text_pending: Closing…
+        icon_pending: mdi:timer-sand
+        icon_unconfirmed: mdi:garage-open
+        style:
+          handle_color: var(--state-cover-active-color)
+          icon_color: "#1a1a1a"
+          confirmed_text_color: "#1a1a1a"
+        confirm_action:
+          action: perform-action
+          perform_action: cover.close_cover
+          target: { entity_id: cover.garage_door }
+```
+
+### Garage door with two sliders
+
+If you prefer one slider per direction, use two sliders with opposite `direction`:
 
 ```yaml
 type: custom:slide-confirm-card
@@ -372,6 +545,7 @@ npm run demo      # standalone demo page with a fake Home Assistant
 npm test          # unit tests (Node) and component tests (Chromium via Playwright)
 npm run check     # lint, format, typecheck, test, build
 npm run build     # dist/slide-confirm.js (not committed; releases attach it)
+npm run gifs      # re-record the README GIFs in img/ from the current build
 ```
 
 Releases are cut from a tag by GitHub Actions; see [docs/releasing.md](docs/releasing.md).
