@@ -61,6 +61,12 @@ export class SlideConfirmSlider extends LitElement {
 	@state() private _confirmed = false;
 	/** Set for one frame when the handle's rest side flips, so it jumps instead of sliding. */
 	@state() private _instant = false;
+	/**
+	 * Focus came from a finger or mouse. pointerdown focuses the handle so arrow keys work
+	 * afterwards, but the browser then treats it as :focus-visible and the ring lingers
+	 * after every touch. The ring is for keyboard users, so it is hidden until a key is used.
+	 */
+	@state() private _pointerFocus = false;
 
 	@query(".track") private _trackEl!: HTMLElement;
 	@query(".handle") private _handleEl!: HTMLElement;
@@ -77,6 +83,8 @@ export class SlideConfirmSlider extends LitElement {
 	private _lastView?: SliderView;
 	/** The view that was confirmed, shown until reset even as the entity moves on. */
 	private _confirmedView?: SliderView;
+	/** isDisabled as of the last update; becoming disabled mid-slide drops the slide. */
+	private _lastDisabled = false;
 
 	/** Current progress, 0..1. Read-only; exposed for the card and tests. */
 	get progress(): number {
@@ -126,7 +134,10 @@ export class SlideConfirmSlider extends LitElement {
 
 	override disconnectedCallback(): void {
 		super.disconnectedCallback();
-		this._clearResetTimer();
+		// Home Assistant disconnects cards on view switches and in edit mode. Clearing only
+		// the timer left a confirmed slider confirmed forever on reconnect, with nothing
+		// left to reset it; start from rest instead.
+		this._reset();
 	}
 
 	protected override willUpdate(changed: PropertyValues<this>): void {
@@ -155,14 +166,18 @@ export class SlideConfirmSlider extends LitElement {
 		const view = this._view();
 		const last = this._lastView;
 		this._lastView = view;
+		const disabled = this.isDisabled;
+		const becameDisabled = disabled && !this._lastDisabled;
+		this._lastDisabled = disabled;
 		if (!last) return;
 		if (
 			!this._confirmed &&
-			(view.stateKey !== last.stateKey || view.unlisted !== last.unlisted) &&
+			(view.stateKey !== last.stateKey || view.unlisted !== last.unlisted || becameDisabled) &&
 			(this._dragging || this._progress > 0)
 		) {
-			// The entity changed state under the user's finger: what they were about to
-			// confirm is no longer what the slider would do, so drop the slide.
+			// The entity changed state under the user's finger (or the slider became
+			// disabled): what they were about to confirm is no longer what the slider
+			// would do, so drop the slide.
 			this._endDrag();
 			this._progress = 0;
 		}
@@ -205,6 +220,7 @@ export class SlideConfirmSlider extends LitElement {
 		if (e.pointerType === "mouse" && e.button !== 0) return;
 		e.preventDefault();
 		// preventDefault above also suppresses click-to-focus; keyboard users who click first still expect arrows to work.
+		this._pointerFocus = true;
 		this._handleEl.focus({ preventScroll: true });
 
 		this._geometry = this._measure();
@@ -259,6 +275,7 @@ export class SlideConfirmSlider extends LitElement {
 		const next = applyKey(this._progress, e.key, this._view().direction);
 		if (next === null) return;
 		e.preventDefault();
+		this._pointerFocus = false;
 		this._geometry = this._measure();
 		this._progress = next;
 		if (next >= 1 && isConfirmed(next, this._geometry)) {
@@ -269,6 +286,12 @@ export class SlideConfirmSlider extends LitElement {
 	// ---- confirm / reset ----------------------------------------------------
 
 	private _confirm(): void {
+		// Nothing fires while disabled, whichever path got here (pointer, keyboard, or a
+		// release that lands before the update that would have dropped the slide).
+		if (this.isDisabled) {
+			this._progress = 0;
+			return;
+		}
 		// The view the user slid, captured before anything re-renders.
 		const view = this._view();
 		this._confirmedView = view;
@@ -382,7 +405,7 @@ export class SlideConfirmSlider extends LitElement {
 					<div class="fill-clip"><div class="fill" part="fill"></div></div>
 					<div class="text" part="text">${this._confirmed ? view.text_confirmed : prompt}</div>
 					<div
-						class="handle"
+						class=${classMap({ handle: true, "pointer-focus": this._pointerFocus })}
 						part="handle"
 						role="slider"
 						tabindex=${disabled ? -1 : 0}
@@ -398,12 +421,16 @@ export class SlideConfirmSlider extends LitElement {
 						@pointercancel=${this._onPointerCancel}
 						@lostpointercapture=${this._onPointerCancel}
 						@keydown=${this._onKeyDown}
+						@blur=${() => (this._pointerFocus = false)}
 					>
 						<ha-icon
 							.icon=${this._confirmed ? view.icon_confirmed : view.icon_unconfirmed}
 						></ha-icon>
 					</div>
 				</div>
+				<span class="sr-only" role="status" aria-live="polite"
+					>${this._confirmed ? view.text_confirmed : ""}</span
+				>
 			</div>
 		`;
 	}
