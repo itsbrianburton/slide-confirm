@@ -20,13 +20,26 @@ shows each action the card would send. It includes the [themes](#themes), the
 
 To run it locally from a clone: `npm install`, then `npm run demo`.
 
-## Screenshot
+## In action
 
-![Screenshot](https://github.com/itsbrianburton/slide-confirm/raw/main/img/screenshot.png)
+One slider that unlocks and locks. It waits for the lock to report back before resting on the
+other side ([recipe](#lock-one-slider-that-unlocks-and-locks)):
 
-## Screencast
+![A lock slider: slide to unlock, "Unlocking…", then slide back to lock](https://github.com/itsbrianburton/slide-confirm/raw/main/img/lock.gif)
 
-https://github.com/itsbrianburton/slide-confirm/assets/29252421/086edb77-23ae-4556-b6ee-6a4669253dd2
+A garage door on a dark dashboard, waiting while the door moves
+([recipe](#garage-door-one-slider-that-opens-and-closes)):
+
+![A garage door slider opening and closing on a dark theme](https://github.com/itsbrianburton/slide-confirm/raw/main/img/garage.gif)
+
+When the lock doesn't answer, the slider says so where you left the handle, then goes back
+([waiting and failure](#waiting-and-failure)):
+
+![A lock that doesn't respond: the handle turns red at the end, then glides back](https://github.com/itsbrianburton/slide-confirm/raw/main/img/failure.gif)
+
+Let go before the end and nothing happens:
+
+![Releasing the handle half way: it springs back](https://github.com/itsbrianburton/slide-confirm/raw/main/img/release-early.gif)
 
 ## Installation
 
@@ -324,10 +337,129 @@ sliders:
         entity_id: lock.front_door
 ```
 
-### Garage door with one slider
+### Lock: one slider that unlocks and locks
 
-See [`states`](#states). If you prefer one slider per direction, use two sliders with opposite
-`direction`:
+The handle rests on the left while locked (slide right to unlock) and on the right while
+unlocked (slide left to lock). It waits for the lock and says so, and shows a failure if the
+lock doesn't answer. Replace `lock.front_door` in the three places it appears.
+
+```yaml
+type: custom:slide-confirm-card
+sliders:
+  - entity: lock.front_door
+    reset_delay: 0
+    confirm_timeout: 20000
+    text_failed: The lock didn't respond
+    icon_unconfirmed: mdi:lock-alert # shown while jammed, unavailable, …
+    haptic: true
+    style: { fill_opacity: 0.4 } # keeps "Unlocking…" readable over the fill on dark dashboards
+    states:
+      locked:
+        text_unconfirmed: Slide to unlock
+        text_pending: Unlocking…
+        icon_pending: mdi:lock-clock
+        icon_unconfirmed: mdi:lock
+        style:
+          handle_color: var(--state-lock-locked-color)
+          icon_color: "#1a1a1a"
+          confirmed_text_color: "#1a1a1a"
+          pending_color: var(--state-lock-unlocking-color)
+          confirmed_color: var(--state-lock-unlocking-color)
+          fill_color: var(--state-lock-unlocking-color)
+        confirm_action:
+          action: perform-action
+          perform_action: lock.unlock
+          target: { entity_id: lock.front_door }
+      unlocked:
+        direction: rtl
+        text_unconfirmed: Slide to lock
+        text_pending: Locking…
+        icon_pending: mdi:lock-clock
+        icon_unconfirmed: mdi:lock-open-variant
+        style:
+          handle_color: var(--state-lock-unlocked-color)
+          icon_color: "#1a1a1a"
+          confirmed_text_color: "#1a1a1a"
+          pending_color: var(--state-lock-locking-color)
+          confirmed_color: var(--state-lock-locking-color)
+          fill_color: var(--state-lock-locking-color)
+        confirm_action:
+          action: perform-action
+          perform_action: lock.lock
+          target: { entity_id: lock.front_door }
+```
+
+Why it's written this way:
+
+- **Only `locked` and `unlocked` are listed.** `locking`, `unlocking`, `jammed`, `open`,
+  `unavailable` and `unknown` disable the slider and show Home Assistant's own state text, so
+  an offline lock never looks locked and can't be slid. The slider's own `icon_unconfirmed`
+  is what shows in those states, so it's a warning icon rather than a chevron.
+- **Each state has its own explicit service** (`lock.unlock` / `lock.lock`, never a toggle), so
+  a stale state can only ever repeat the command the lock is already in.
+- **The waiting icon** (`icon_pending`) replaces the default checkmark, which would read as
+  "done" while the lock is still working.
+- **Colours are Home Assistant's own** lock state colours, the `--state-lock-*` variables its
+  tile and entity cards use (green locked, red unlocked, orange locking/unlocking), so a theme
+  that restyles lock states restyles the slider too. The icon is dark on all of them: white on HA's green and orange
+  is under 3:1. The colours are set per state, so the disabled states (jammed, unavailable)
+  keep the theme's own handle and icon. Any of these can be left out to keep the theme's
+  colours.
+- **Locks that need a code:** add `data: { code: "1234" }` to each `confirm_action`.
+
+### Garage door: one slider that opens and closes
+
+Same pattern for a cover. `opening` and `closing` aren't listed, so the slider waits while the
+door moves and is disabled if you come back mid-travel. Garage doors are slow, so the timeout
+is longer. The colours are Home Assistant's cover colours (`--state-inactive-color` closed,
+`--state-cover-active-color` open and while moving), with dark icons as in the lock recipe.
+
+```yaml
+type: custom:slide-confirm-card
+sliders:
+  - entity: cover.garage_door
+    reset_delay: 0
+    confirm_timeout: 60000
+    text_failed: The door didn't move
+    icon_unconfirmed: mdi:garage-alert # shown while opening, closing, unavailable, …
+    style: # Home Assistant's cover colours: blue while moving
+      pending_color: var(--state-cover-active-color)
+      confirmed_color: var(--state-cover-active-color)
+      fill_color: var(--state-cover-active-color)
+      fill_opacity: 0.4
+    states:
+      closed:
+        text_unconfirmed: Slide to open
+        text_pending: Opening…
+        icon_pending: mdi:timer-sand
+        icon_unconfirmed: mdi:garage
+        style:
+          handle_color: var(--state-inactive-color)
+          icon_color: "#1a1a1a"
+          confirmed_text_color: "#1a1a1a"
+        confirm_action:
+          action: perform-action
+          perform_action: cover.open_cover
+          target: { entity_id: cover.garage_door }
+      open:
+        direction: rtl
+        text_unconfirmed: Slide to close
+        text_pending: Closing…
+        icon_pending: mdi:timer-sand
+        icon_unconfirmed: mdi:garage-open
+        style:
+          handle_color: var(--state-cover-active-color)
+          icon_color: "#1a1a1a"
+          confirmed_text_color: "#1a1a1a"
+        confirm_action:
+          action: perform-action
+          perform_action: cover.close_cover
+          target: { entity_id: cover.garage_door }
+```
+
+### Garage door with two sliders
+
+If you prefer one slider per direction, use two sliders with opposite `direction`:
 
 ```yaml
 type: custom:slide-confirm-card
@@ -413,6 +545,7 @@ npm run demo      # standalone demo page with a fake Home Assistant
 npm test          # unit tests (Node) and component tests (Chromium via Playwright)
 npm run check     # lint, format, typecheck, test, build
 npm run build     # dist/slide-confirm.js (not committed; releases attach it)
+npm run gifs      # re-record the README GIFs in img/ from the current build
 ```
 
 Releases are cut from a tag by GitHub Actions; see [docs/releasing.md](docs/releasing.md).
