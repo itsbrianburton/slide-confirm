@@ -445,3 +445,70 @@ describe("normalizeConfig: show_header and per-state style", () => {
 		expect(config.sliders[0].states!.closed).not.toHaveProperty("style");
 	});
 });
+
+describe("normalizeConfig: waiting and failure", () => {
+	const lock = (extra: Record<string, unknown> = {}) =>
+		slider({ entity: "lock.front", reset_delay: 0, ...extra });
+
+	it("keeps waiting/failure texts only when set, so other configs are unchanged", () => {
+		const plain = normalizeConfig(card([slider()])).config.sliders[0];
+		for (const key of [
+			"text_pending",
+			"icon_pending",
+			"text_failed",
+			"icon_failed",
+			"confirm_timeout",
+		]) {
+			expect(plain).not.toHaveProperty(key);
+		}
+		const set = normalizeConfig(
+			card([lock({ text_pending: "Working", text_failed: "No answer", confirm_timeout: 12000 })]),
+		);
+		expect(set.warnings).toEqual([]);
+		expect(set.config.sliders[0]).toMatchObject({
+			text_pending: "Working",
+			text_failed: "No answer",
+			confirm_timeout: 12000,
+		});
+	});
+
+	it("resolves them per state, falling back to the slider's own", () => {
+		const action = { action: "perform-action", perform_action: "lock.unlock" };
+		const s = normalizeConfig(
+			card([
+				lock({
+					text_pending: "Working",
+					states: {
+						locked: { text_pending: "Unlocking…", confirm_action: action },
+						unlocked: { confirm_action: action },
+					},
+				}),
+			]),
+		).config.sliders[0];
+		expect(s.states!.locked.text_pending).toBe("Unlocking…");
+		expect(s.states!.unlocked.text_pending).toBe("Working");
+		expect(s.states!.unlocked).not.toHaveProperty("text_failed");
+	});
+
+	it("confirm_timeout: milliseconds > 0, and a warning where it can't apply", () => {
+		for (const bad of [0, -1, "10", Number.NaN]) {
+			expect(() => normalizeConfig(card([lock({ confirm_timeout: bad })]))).toThrow(
+				/confirm_timeout must be a number of milliseconds > 0/,
+			);
+		}
+		// A value that looks like seconds gets a hint: 12 means 12 ms.
+		const seconds = normalizeConfig(card([lock({ confirm_timeout: 12 })]));
+		expect(seconds.warnings.join()).toMatch(/is 12 ms; did you mean 12000 \(12 s\)\?/);
+		const { warnings } = normalizeConfig(card([slider({ confirm_timeout: 5000 })]));
+		expect(warnings.join()).toMatch(
+			/`confirm_timeout` only applies with `entity` and `reset_delay: 0`/,
+		);
+	});
+
+	it("pending_color and failed_color are style keys", () => {
+		const s = normalizeConfig(
+			card([lock({ style: { pending_color: "orange", failed_color: "crimson" } })]),
+		).config.sliders[0];
+		expect(s.style).toEqual({ pending_color: "orange", failed_color: "crimson" });
+	});
+});
