@@ -28,13 +28,16 @@ export interface SlideConfirmedDetail {
 
 /**
  * With `reset_delay: 0` the slider waits for the entity to change state (the "pending"
- * phase). If it doesn't within `confirm_timeout`, comes back to where it started, or goes
- * offline, the action didn't take: the slider shows a failure where the user left the
- * handle (FAILED_HOLD_MS), then glides home (FAILED_RETURN_MS). Input is ignored until
- * it is home.
+ * phase). If it doesn't within `confirm_timeout`, comes back to where it started, goes
+ * offline, or is still jammed at the timeout, the action didn't take: the slider shows a
+ * failure where the user left the handle (FAILED_HOLD_MS), then glides home
+ * (FAILED_RETURN_MS). Input is ignored until it is home.
  */
 export const FAILED_HOLD_MS = 1400;
 export const FAILED_RETURN_MS = 600;
+
+/** Unavailable, or missing from Home Assistant altogether. */
+const isOffline = (state: string | undefined) => state === undefined || state === "unavailable";
 
 /** What the slider is doing; drives the classes, texts and the status announcement. */
 export type SliderPhase = "idle" | "dragging" | "confirmed" | "pending" | "failed";
@@ -92,7 +95,8 @@ export class SlideConfirmSlider extends LitElement {
 	private _trackWidth = 0;
 	/** The view the user last saw; a change mid-slide cancels the slide. */
 	private _lastView?: SliderView;
-	/** The view that was confirmed, shown until reset even as the entity moves on. */
+	/** The view that was confirmed, shown until reset (or until a failure has played out)
+	 * even as the entity moves on. */
 	private _confirmedView?: SliderView;
 	/** isDisabled as of the last update; becoming disabled mid-slide drops the slide. */
 	private _lastDisabled = false;
@@ -136,7 +140,7 @@ export class SlideConfirmSlider extends LitElement {
 
 	/** The entry of `states` for the entity's current state, or the slider's own options. */
 	private _view(): SliderView {
-		if (this._confirmed && this._confirmedView) return this._confirmedView;
+		if ((this._confirmed || this._failed) && this._confirmedView) return this._confirmedView;
 		const c = this.config;
 		if (!c.states) return { ...c, unlisted: false };
 		const current = this._stateObj?.state;
@@ -181,10 +185,12 @@ export class SlideConfirmSlider extends LitElement {
 			const current = this._stateObj?.state;
 			if (current !== this._stateAtConfirm) this._leftConfirmState = true;
 			const states = this.config.states;
-			const settled = !states || (current !== undefined && current in states);
-			if (current === undefined || current === "unavailable") {
+			// A jammed lock has not finished: it may still recover, re-lock or time out.
+			const settled = states ? current !== undefined && current in states : current !== "jammed";
+			if (isOffline(current) && !isOffline(this._stateAtConfirm)) {
 				// Gone offline while waiting: the action can't be confirmed. Checked before
 				// `settled`, since with `states` an offline entity is never a listed state.
+				// A device that was already offline (a TV that is off) gets until the timeout.
 				this._fail();
 			} else if (this._leftConfirmState && settled) {
 				// Back where it started (a lock that jammed and re-locked) means the action did
@@ -351,7 +357,7 @@ export class SlideConfirmSlider extends LitElement {
 			this._resetTimer = setTimeout(() => this._reset(), delay);
 		} else if (this.config.entity) {
 			this._resetTimer = setTimeout(
-				() => this._fail(),
+				() => this._onConfirmTimeout(),
 				this.config.confirm_timeout ?? DEFAULTS.confirm_timeout,
 			);
 		} else {
@@ -366,12 +372,25 @@ export class SlideConfirmSlider extends LitElement {
 		}
 	}
 
+	/**
+	 * `confirm_timeout` ran out. An entity that left its starting state did respond (a slow
+	 * door still "opening"), so that is not a failure, unless it got stuck: just reset.
+	 */
+	private _onConfirmTimeout(): void {
+		if (this._leftConfirmState && this._stateObj?.state !== "jammed") this._reset();
+		else this._fail();
+	}
+
 	/** Hold at the far end in the failed look, then glide home and rest. */
 	private _fail(): void {
+		// Keep showing the view that was confirmed. The entity may be in a state `states`
+		// does not list, whose view has other texts and maybe the other direction.
+		const view = this._confirmedView;
 		this._reset();
 		this._clearFailed();
 		this._progress = 1;
 		this._failed = true;
+		this._confirmedView = view;
 		this._failedHold = true;
 		this._failedTimer = setTimeout(() => {
 			this._failedHold = false;
@@ -379,6 +398,7 @@ export class SlideConfirmSlider extends LitElement {
 			this._failedTimer = setTimeout(() => {
 				this._failedTimer = undefined;
 				this._failed = false;
+				this._confirmedView = undefined;
 			}, FAILED_RETURN_MS);
 		}, FAILED_HOLD_MS);
 		if (this.config.haptic) fireEvent(window, "haptic", "failure");

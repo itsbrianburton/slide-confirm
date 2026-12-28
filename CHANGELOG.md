@@ -22,8 +22,9 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - With `reset_delay: 0`, the 30 s cap used to reset the slider silently; it now shows the
-  failure state. An entity that comes back to its starting state, or goes unavailable, is
-  also reported as a failure instead of a success.
+  failure state if the entity never responded or is `jammed`. An entity that is still moving
+  (a door still `opening`) resets silently, as before. An entity that comes back to its
+  starting state, or goes unavailable, is also reported as a failure instead of a success.
 
 ### Fixed
 

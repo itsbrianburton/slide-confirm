@@ -624,6 +624,116 @@ describe("slide-confirm-slider: waiting and failure", () => {
 		expect(mapped.el.phase).toBe("failed");
 	});
 
+	// Two listed states, as for a garage door; anything else is an unlisted state.
+	const door = (overrides: Partial<SliderConfig> = {}) => {
+		const entry = {
+			text_unconfirmed: "Slide",
+			text_confirmed: "Done",
+			icon_unconfirmed: "mdi:garage",
+			icon_confirmed: "mdi:check",
+			confirm_action: baseConfig().confirm_action,
+		};
+		return baseConfig({
+			entity: "cover.garage",
+			reset_delay: 0,
+			states: {
+				closed: { ...entry, direction: "ltr", text_failed: "Did not open" },
+				open: { ...entry, direction: "rtl", text_failed: "Did not close" },
+			},
+			...overrides,
+		});
+	};
+	const doorIs = (state: string) => hassWith("cover.garage", state);
+
+	it("does not report a failure when the entity is still moving at the timeout", async () => {
+		vi.useFakeTimers();
+		const { el, drag } = await mount(door(), doorIs("closed"));
+		await drag(0, 1);
+		el.hass = doorIs("opening");
+		await el.updateComplete;
+		vi.advanceTimersByTime(29_999);
+		await el.updateComplete;
+		expect(el.phase).toBe("pending");
+		vi.advanceTimersByTime(1);
+		await el.updateComplete;
+		expect(el.phase).toBe("idle");
+		expect(el.progress).toBe(0);
+	});
+
+	it("offline with states: holds at the end with the confirmed entry's text", async () => {
+		vi.useFakeTimers();
+		const { el, root, drag } = await mount(door(), doorIs("closed"));
+		await drag(0, 1);
+		el.hass = doorIs("unavailable");
+		await el.updateComplete;
+		expect(root.classList.contains("failed-hold")).toBe(true);
+		expect(root.classList.contains("disabled")).toBe(false);
+		expect(el.progress).toBe(1);
+		expect(text(el)).toBe("Did not open");
+
+		vi.advanceTimersByTime(FAILED_HOLD_MS);
+		await el.updateComplete;
+		expect(el.progress).toBe(0);
+		expect(text(el)).toBe("Did not open");
+
+		// Then it shows the state it is really in.
+		vi.advanceTimersByTime(FAILED_RETURN_MS);
+		await el.updateComplete;
+		expect(el.phase).toBe("idle");
+		expect(el.isDisabled).toBe(true);
+		expect(text(el)).toBe("unavailable");
+	});
+
+	it("offline with states: an rtl entry keeps its direction while it fails", async () => {
+		vi.useFakeTimers();
+		const { el, root, key } = await mount(door(), doorIs("open"));
+		for (let i = 0; i < 10; i++) key("ArrowLeft");
+		await el.updateComplete;
+		expect(el.phase).toBe("pending");
+		el.hass = doorIs("unavailable");
+		await el.updateComplete;
+		expect(root.classList.contains("rtl")).toBe(true);
+		expect(el.progress).toBe(1);
+		expect(text(el)).toBe("Did not close");
+	});
+
+	it("an entity that was already offline gets until the timeout", async () => {
+		vi.useFakeTimers();
+		const offline = () => hassWith("lock.front_door", "unavailable");
+		const { el, drag, events } = await mount(lock(), offline());
+		await drag(0, 1);
+		expect(events).toHaveLength(1);
+		el.hass = offline(); // an update about some other entity
+		await el.updateComplete;
+		expect(el.phase).toBe("pending");
+		el.hass = hassWith("lock.front_door", "unlocked");
+		await el.updateComplete;
+		expect(el.phase).toBe("idle");
+
+		el.hass = offline();
+		await el.updateComplete;
+		await drag(0, 1);
+		vi.advanceTimersByTime(5000);
+		await el.updateComplete;
+		expect(el.phase).toBe("failed");
+	});
+
+	it.each(["with", "without"])("fails if the lock is still jammed, %s states", async (which) => {
+		vi.useFakeTimers();
+		const entry = { ...door().states!.closed, text_failed: "No answer" };
+		const states = { locked: entry, unlocked: entry };
+		const { el, drag } = await mount(which === "with" ? lock({ states }) : lock(), locked());
+		await drag(0, 1);
+		el.hass = hassWith("lock.front_door", "jammed");
+		await el.updateComplete;
+		expect(el.phase).toBe("pending");
+		vi.advanceTimersByTime(5000);
+		await el.updateComplete;
+		expect(el.phase).toBe("failed");
+		expect(el.progress).toBe(1);
+		expect(text(el)).toBe("No answer");
+	});
+
 	it("ignores input until the failure has played out", async () => {
 		vi.useFakeTimers();
 		const { el, pointer, xAt, drag, events } = await mount(lock(), locked());
