@@ -27,16 +27,18 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - With `reset_delay: 0`, the 30 s cap used to reset the slider silently; it now shows the
-  failure state. An entity that comes back to its starting state, or goes unavailable, is
-  also reported as a failure instead of a success.
+  failure state if the entity never responded or is `jammed`. An entity that is still moving
+  (a door still `opening`) resets silently, as before. An entity that comes back to its
+  starting state, or goes unavailable, is also reported as a failure instead of a success.
 
 ### Fixed
 
+- A slider hidden before `reset_delay` ran (for example by the card's `visibility` conditions)
+  came back stuck on the confirmed state and could not be used again until the page was
+  reloaded. It now returns to rest when it leaves the page, also when hidden mid-slide.
 - A slide that started before the slider became disabled (the entity entering a
   `disabled_states` state, or the `disabled` property) could still be finished and run
   its action. The slide is now dropped, and nothing fires while disabled.
-- A slider that was confirmed when Home Assistant disconnected the card (switching views,
-  edit mode) stayed confirmed forever after reconnecting. It now returns to rest.
 - The handle's focus ring stayed on after every touch or click, because pressing the
   handle focuses it. The ring now shows for keyboard use only.
 - Tapping the handle flashed the browser's tap highlight on mobile.
@@ -47,6 +49,11 @@ All notable changes to this project are documented here. The format follows
   `sunrise`, `outline`, `soft`, `hazard` and `aurora` dimmed it below 4.5:1. Each now
   meets 4.5:1 in light and dark while keeping its relative softness; `glass` follows the
   theme's text colour. `scripts/theme-legibility.mjs` measures it.
+- `ios`, `glow`, `tonal`, `outline`, `arrows` and `glass` ignored `confirmed_text_color` and
+  the Home Assistant theme's `--text-primary-color` for the confirmed text. They now use
+  them, so a theme with a light primary colour can set a dark text colour to go with it.
+  `glass` also has a softer highlight once confirmed, so its text is as readable as in the
+  other looks.
 
 ## [2.2.0] – 2026-11-15
 

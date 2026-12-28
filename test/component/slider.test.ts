@@ -624,6 +624,116 @@ describe("slide-confirm-slider: waiting and failure", () => {
 		expect(mapped.el.phase).toBe("failed");
 	});
 
+	// Two listed states, as for a garage door; anything else is an unlisted state.
+	const door = (overrides: Partial<SliderConfig> = {}) => {
+		const entry = {
+			text_unconfirmed: "Slide",
+			text_confirmed: "Done",
+			icon_unconfirmed: "mdi:garage",
+			icon_confirmed: "mdi:check",
+			confirm_action: baseConfig().confirm_action,
+		};
+		return baseConfig({
+			entity: "cover.garage",
+			reset_delay: 0,
+			states: {
+				closed: { ...entry, direction: "ltr", text_failed: "Did not open" },
+				open: { ...entry, direction: "rtl", text_failed: "Did not close" },
+			},
+			...overrides,
+		});
+	};
+	const doorIs = (state: string) => hassWith("cover.garage", state);
+
+	it("does not report a failure when the entity is still moving at the timeout", async () => {
+		vi.useFakeTimers();
+		const { el, drag } = await mount(door(), doorIs("closed"));
+		await drag(0, 1);
+		el.hass = doorIs("opening");
+		await el.updateComplete;
+		vi.advanceTimersByTime(29_999);
+		await el.updateComplete;
+		expect(el.phase).toBe("pending");
+		vi.advanceTimersByTime(1);
+		await el.updateComplete;
+		expect(el.phase).toBe("idle");
+		expect(el.progress).toBe(0);
+	});
+
+	it("offline with states: holds at the end with the confirmed entry's text", async () => {
+		vi.useFakeTimers();
+		const { el, root, drag } = await mount(door(), doorIs("closed"));
+		await drag(0, 1);
+		el.hass = doorIs("unavailable");
+		await el.updateComplete;
+		expect(root.classList.contains("failed-hold")).toBe(true);
+		expect(root.classList.contains("disabled")).toBe(false);
+		expect(el.progress).toBe(1);
+		expect(text(el)).toBe("Did not open");
+
+		vi.advanceTimersByTime(FAILED_HOLD_MS);
+		await el.updateComplete;
+		expect(el.progress).toBe(0);
+		expect(text(el)).toBe("Did not open");
+
+		// Then it shows the state it is really in.
+		vi.advanceTimersByTime(FAILED_RETURN_MS);
+		await el.updateComplete;
+		expect(el.phase).toBe("idle");
+		expect(el.isDisabled).toBe(true);
+		expect(text(el)).toBe("unavailable");
+	});
+
+	it("offline with states: an rtl entry keeps its direction while it fails", async () => {
+		vi.useFakeTimers();
+		const { el, root, key } = await mount(door(), doorIs("open"));
+		for (let i = 0; i < 10; i++) key("ArrowLeft");
+		await el.updateComplete;
+		expect(el.phase).toBe("pending");
+		el.hass = doorIs("unavailable");
+		await el.updateComplete;
+		expect(root.classList.contains("rtl")).toBe(true);
+		expect(el.progress).toBe(1);
+		expect(text(el)).toBe("Did not close");
+	});
+
+	it("an entity that was already offline gets until the timeout", async () => {
+		vi.useFakeTimers();
+		const offline = () => hassWith("lock.front_door", "unavailable");
+		const { el, drag, events } = await mount(lock(), offline());
+		await drag(0, 1);
+		expect(events).toHaveLength(1);
+		el.hass = offline(); // an update about some other entity
+		await el.updateComplete;
+		expect(el.phase).toBe("pending");
+		el.hass = hassWith("lock.front_door", "unlocked");
+		await el.updateComplete;
+		expect(el.phase).toBe("idle");
+
+		el.hass = offline();
+		await el.updateComplete;
+		await drag(0, 1);
+		vi.advanceTimersByTime(5000);
+		await el.updateComplete;
+		expect(el.phase).toBe("failed");
+	});
+
+	it.each(["with", "without"])("fails if the lock is still jammed, %s states", async (which) => {
+		vi.useFakeTimers();
+		const entry = { ...door().states!.closed, text_failed: "No answer" };
+		const states = { locked: entry, unlocked: entry };
+		const { el, drag } = await mount(which === "with" ? lock({ states }) : lock(), locked());
+		await drag(0, 1);
+		el.hass = hassWith("lock.front_door", "jammed");
+		await el.updateComplete;
+		expect(el.phase).toBe("pending");
+		vi.advanceTimersByTime(5000);
+		await el.updateComplete;
+		expect(el.phase).toBe("failed");
+		expect(el.progress).toBe(1);
+		expect(text(el)).toBe("No answer");
+	});
+
 	it("ignores input until the failure has played out", async () => {
 		vi.useFakeTimers();
 		const { el, pointer, xAt, drag, events } = await mount(lock(), locked());
@@ -793,6 +903,21 @@ describe("slide-confirm-slider: theme", () => {
 		expect(h.left - t.left).toBeCloseTo(4, 0);
 		expect(el.progress).toBe(0);
 	});
+
+	it.each(["ios", "glow", "tonal", "outline", "arrows", "glass"] as const)(
+		"%s: the confirmed text follows the Home Assistant theme, then confirmed_text_color",
+		async (theme) => {
+			const confirmedText = async (style?: SliderConfig["style"]) => {
+				const { el, root, drag } = await mount(baseConfig({ theme, style, reset_delay: 60_000 }));
+				el.parentElement!.style.setProperty("--text-primary-color", "rgb(1, 2, 3)");
+				await drag(0, 1);
+				expect(root.classList.contains("confirmed")).toBe(true);
+				return getComputedStyle(root.querySelector(".text")!).color;
+			};
+			expect(await confirmedText()).toBe("rgb(1, 2, 3)");
+			expect(await confirmedText({ confirmed_text_color: "rgb(4, 5, 6)" })).toBe("rgb(4, 5, 6)");
+		},
+	);
 
 	it("confirms only on release at the far end of the inset track", async () => {
 		const { el, root, handle, track, pointer, settle, events } = await mount(
@@ -1063,5 +1188,58 @@ describe("slide-confirm-slider: states", () => {
 		el.hass = withState("opening");
 		await el.updateComplete;
 		expect(prop("--slide-confirm-track-color")).toBe("grey");
+	});
+});
+
+describe("slide-confirm-slider: removed from the page and put back", () => {
+	// Home Assistant detaches a card while its `visibility` conditions hide it and
+	// later re-attaches the same element, so the slider must come back usable.
+	it("comes back at rest when it was detached before reset_delay ran", async () => {
+		const { el, events, drag } = await mount(baseConfig({ reset_delay: 60 }));
+		const parent = el.parentElement!;
+		await drag(0, 1);
+		expect(el.confirmed).toBe(true);
+
+		el.remove();
+		await sleep(120);
+		parent.append(el);
+		await el.updateComplete;
+
+		expect(el.confirmed).toBe(false);
+		expect(el.progress).toBe(0);
+		await drag(0, 1);
+		expect(events).toHaveLength(2);
+	});
+
+	it("comes back at rest with reset_delay: 0, even if the entity did not change", async () => {
+		const { el, events, drag } = await mount(
+			baseConfig({ entity: "lock.front_door", reset_delay: 0 }),
+			hassWith("lock.front_door", "locked"),
+		);
+		const parent = el.parentElement!;
+		await drag(0, 1);
+		el.remove();
+		parent.append(el);
+		await el.updateComplete;
+
+		expect(el.confirmed).toBe(false);
+		await drag(0, 1);
+		expect(events).toHaveLength(2);
+	});
+
+	it("drops a slide in progress, so the next one works", async () => {
+		const { el, events, drag, pointer, xAt, settle } = await mount(baseConfig());
+		const parent = el.parentElement!;
+		pointer("pointerdown", xAt(0));
+		pointer("pointermove", xAt(0.5));
+		await settle();
+		el.remove();
+		parent.append(el);
+		await el.updateComplete;
+
+		expect(el.progress).toBe(0);
+		expect(events).toHaveLength(0);
+		await drag(0, 1);
+		expect(events).toHaveLength(1);
 	});
 });

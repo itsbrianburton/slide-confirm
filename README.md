@@ -207,9 +207,14 @@ change instead of resetting on a timer:
 - **Success:** the entity reaches a new state (with [`states`](#states), a listed one). The slider
   rests, on the new side if that state's `direction` differs.
 - **Failure:** the entity doesn't change within `confirm_timeout` (default 30 s), comes back to
-  the state it started in (a lock that jammed and re-locked), or goes `unavailable`. The handle
-  holds at the far end in the failed colour with one small shake and shows `text_failed`, then
-  glides home. With `haptic: true` it also fires Home Assistant's `failure` haptic.
+  the state it started in (a lock that jammed and re-locked), is still `jammed` at the timeout,
+  or goes `unavailable`. The handle holds at the far end in the failed colour with one small
+  shake and shows `text_failed`, then glides home. With `haptic: true` it also fires Home
+  Assistant's `failure` haptic.
+- **Still moving at the timeout** (a slow door that is still `opening`) is not a failure: the
+  entity did respond, so the slider just resets.
+- **Already `unavailable` when you slide** (a TV that is off): the slider waits for it to come
+  online, and only shows a failure if it hasn't by the timeout.
 
 ```yaml
 - entity: lock.front_door
