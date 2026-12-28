@@ -258,6 +258,43 @@ describe("slide-confirm-card-editor: form changes", () => {
 		expect(last().sliders![0].haptic).toBe(false);
 	});
 
+	it("round-trips the waiting and failure options", async () => {
+		const { sliderForms, formChange, last } = await mount(v2Full);
+		const form = sliderForms()[0];
+		const names = JSON.stringify(form.schema);
+		for (const key of [
+			"text_pending",
+			"icon_pending",
+			"text_failed",
+			"icon_failed",
+			"confirm_timeout",
+		]) {
+			expect(names).toContain(`"${key}"`);
+		}
+		await formChange(form, {
+			...form.data,
+			reset_delay: 0,
+			text_pending: "Unlocking…",
+			icon_pending: "mdi:lock-clock",
+			text_failed: "No answer",
+			icon_failed: "mdi:lock-alert",
+			confirm_timeout: 12000,
+			style: { pending_color: "orange", failed_color: "crimson" },
+		});
+		expect(last().sliders![0]).toMatchObject({
+			reset_delay: 0,
+			text_pending: "Unlocking…",
+			icon_pending: "mdi:lock-clock",
+			text_failed: "No answer",
+			icon_failed: "mdi:lock-alert",
+			confirm_timeout: 12000,
+			style: { pending_color: "orange", failed_color: "crimson" },
+		});
+		// Cleared fields are dropped, not written as empty strings.
+		await formChange(sliderForms()[0], { ...sliderForms()[0].data, text_pending: "" });
+		expect(last().sliders![0]).not.toHaveProperty("text_pending");
+	});
+
 	it("fires config-changed as a bubbling, composed event", async () => {
 		const { editor, click } = await mount(v2Full);
 		let seen: Event | undefined;
