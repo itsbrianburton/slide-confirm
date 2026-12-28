@@ -26,6 +26,7 @@
 		"test:unit": "vitest run --project unit",
 		"test:component": "vitest run --project component",
 		"test:watch": "vitest",
+		"gifs": "npm run build && node scripts/record-gifs.mjs",
 		"check": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run build"
 	},
 	"devDependencies": {
@@ -37,9 +38,11 @@
 		"eslint-config-prettier": "^10.1.8",
 		"eslint-plugin-lit": "^2.3.1",
 		"eslint-plugin-wc": "^3.1.0",
+		"gifenc": "1.0.3",
 		"globals": "^17.14.0",
 		"home-assistant-js-websocket": "^9.8.1",
 		"playwright": "^1.65.0",
+		"pngjs": "7.0.0",
 		"prettier": "^3.9.10",
 		"typescript": "^5.9.3",
 		"typescript-eslint": "^8.72.1",

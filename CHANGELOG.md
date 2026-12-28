@@ -18,6 +18,11 @@ All notable changes to this project are documented here. The format follows
 - `style` keys `icon_color` (the handle icon before confirming) and `fill_color` (the fill
   that follows the handle, separately from the confirmed handle colour). Like every style key
   they can be set per `states` entry, e.g. a dark icon on a coloured handle in one state.
+- README: animated GIFs of a lock, a garage door, a failure and an early release, replacing
+  the static screenshot and the video link (which doesn't play inside HACS).
+  `npm run gifs` re-records them from the current build (`scripts/record-gifs.mjs`).
+- README recipes: a lock and a garage door, each one slider that works both ways, with
+  waiting and failure texts.
 
 ### Changed
 
