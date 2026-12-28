@@ -5,6 +5,8 @@ import { css } from "lit";
  * the slider root, built on the same hooks: .dragging (finger down), .confirmed, and
  * --_p (0..1 handle position) and --_track-w (track width) set inline.
  * They still read the `--slide-confirm-*` colours (accent = confirmed colour).
+ * Text on the accent uses --_confirmed-text-color, so a Home Assistant theme's
+ * --text-primary-color applies; only looks with their own palette fix their text colour.
  *
  * Contributed by David Buezas (PR #20). Nothing here signals "confirmed" before the
  * slide actually confirms: the accent states key off .confirmed only.
@@ -145,7 +147,7 @@ export const themeStyles = css`
 	}
 
 	.theme-ios.confirmed .text {
-		color: #fff;
+		color: var(--_confirmed-text-color);
 		background: none;
 		animation: none;
 	}
@@ -233,7 +235,7 @@ export const themeStyles = css`
 	}
 
 	.theme-glow.confirmed .text {
-		color: #fff;
+		color: var(--_confirmed-text-color);
 	}
 
 	/* ---------- glass: frosted track, glossy knob ---------- */
@@ -283,8 +285,21 @@ export const themeStyles = css`
 		text-shadow: 0 1px 2px color-mix(in srgb, var(--card-background-color, #000) 50%, transparent);
 	}
 
+	/* Once confirmed the highlight stays close to the accent: at 55% white, text on it was
+	   far less readable than on the accent itself. */
 	.theme-glass.confirmed .fill {
-		opacity: 0.9;
+		opacity: 1;
+		background: linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--_accent) 85%, white),
+			var(--_accent) 45%,
+			color-mix(in srgb, var(--_accent) 85%, black)
+		);
+	}
+
+	.theme-glass.confirmed .text {
+		color: var(--_confirmed-text-color);
+		text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 	}
 
 	/* ---------- tonal: Material 3 tonal track, solid accent knob ---------- */
@@ -328,7 +343,7 @@ export const themeStyles = css`
 	}
 
 	.theme-tonal.confirmed .text {
-		color: #fff;
+		color: var(--_confirmed-text-color);
 	}
 
 	/* ---------- sunrise: gradient revealed as you slide ---------- */
@@ -416,7 +431,7 @@ export const themeStyles = css`
 	}
 
 	.theme-outline.confirmed .text {
-		color: #fff;
+		color: var(--_confirmed-text-color);
 	}
 
 	/* ---------- soft: neumorphic, pressed-in track and raised knob ---------- */
@@ -516,7 +531,7 @@ export const themeStyles = css`
 
 	.theme-arrows.confirmed .text {
 		font-size: var(--_font-size);
-		color: #fff;
+		color: var(--_confirmed-text-color);
 	}
 
 	.theme-arrows.confirmed .text::after {
