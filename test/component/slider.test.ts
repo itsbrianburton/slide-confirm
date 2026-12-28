@@ -1065,3 +1065,56 @@ describe("slide-confirm-slider: states", () => {
 		expect(prop("--slide-confirm-track-color")).toBe("grey");
 	});
 });
+
+describe("slide-confirm-slider: removed from the page and put back", () => {
+	// Home Assistant detaches a card while its `visibility` conditions hide it and
+	// later re-attaches the same element, so the slider must come back usable.
+	it("comes back at rest when it was detached before reset_delay ran", async () => {
+		const { el, events, drag } = await mount(baseConfig({ reset_delay: 60 }));
+		const parent = el.parentElement!;
+		await drag(0, 1);
+		expect(el.confirmed).toBe(true);
+
+		el.remove();
+		await sleep(120);
+		parent.append(el);
+		await el.updateComplete;
+
+		expect(el.confirmed).toBe(false);
+		expect(el.progress).toBe(0);
+		await drag(0, 1);
+		expect(events).toHaveLength(2);
+	});
+
+	it("comes back at rest with reset_delay: 0, even if the entity did not change", async () => {
+		const { el, events, drag } = await mount(
+			baseConfig({ entity: "lock.front_door", reset_delay: 0 }),
+			hassWith("lock.front_door", "locked"),
+		);
+		const parent = el.parentElement!;
+		await drag(0, 1);
+		el.remove();
+		parent.append(el);
+		await el.updateComplete;
+
+		expect(el.confirmed).toBe(false);
+		await drag(0, 1);
+		expect(events).toHaveLength(2);
+	});
+
+	it("drops a slide in progress, so the next one works", async () => {
+		const { el, events, drag, pointer, xAt, settle } = await mount(baseConfig());
+		const parent = el.parentElement!;
+		pointer("pointerdown", xAt(0));
+		pointer("pointermove", xAt(0.5));
+		await settle();
+		el.remove();
+		parent.append(el);
+		await el.updateComplete;
+
+		expect(el.progress).toBe(0);
+		expect(events).toHaveLength(0);
+		await drag(0, 1);
+		expect(events).toHaveLength(1);
+	});
+});
