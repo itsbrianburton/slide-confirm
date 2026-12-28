@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- A slider hidden before `reset_delay` ran (for example by the card's `visibility` conditions)
+  came back stuck on the confirmed state and could not be used again until the page was
+  reloaded. It now returns to rest when it leaves the page, also when hidden mid-slide.
+
 ## [2.2.0] – 2026-11-15
 
 ### Added

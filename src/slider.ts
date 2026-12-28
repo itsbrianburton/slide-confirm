@@ -126,7 +126,10 @@ export class SlideConfirmSlider extends LitElement {
 
 	override disconnectedCallback(): void {
 		super.disconnectedCallback();
-		this._clearResetTimer();
+		// Home Assistant detaches a card while `visibility` hides it and re-attaches the
+		// same element later. Stopping only the timer would bring the slider back stuck
+		// on the confirmed state (or mid-drag), so go back to rest.
+		this._reset();
 	}
 
 	protected override willUpdate(changed: PropertyValues<this>): void {
