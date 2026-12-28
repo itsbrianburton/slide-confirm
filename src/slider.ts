@@ -128,9 +128,9 @@ export class SlideConfirmSlider extends LitElement {
 
 	override disconnectedCallback(): void {
 		super.disconnectedCallback();
-		// Home Assistant disconnects cards on view switches and in edit mode. Clearing only
-		// the timer left a confirmed slider confirmed forever on reconnect, with nothing
-		// left to reset it; start from rest instead.
+		// Home Assistant detaches a card while `visibility` hides it and re-attaches the
+		// same element later. Stopping only the timer would bring the slider back stuck
+		// on the confirmed state (or mid-drag), so go back to rest.
 		this._reset();
 	}
 
