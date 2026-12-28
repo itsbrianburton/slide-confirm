@@ -11,6 +11,9 @@ All notable changes to this project are documented here. The format follows
 - A slider hidden before `reset_delay` ran (for example by the card's `visibility` conditions)
   came back stuck on the confirmed state and could not be used again until the page was
   reloaded. It now returns to rest when it leaves the page, also when hidden mid-slide.
+- A slide that started before the slider became disabled (the entity entering a
+  `disabled_states` state, or the `disabled` property) could still be finished and run
+  its action. The slide is now dropped, and nothing fires while disabled.
 
 ## [2.2.0] – 2026-11-15
 
