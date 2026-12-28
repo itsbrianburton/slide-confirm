@@ -149,6 +149,7 @@ export const sliderStyles = css`
 		--mdc-icon-size: calc(var(--_handle-size) * 0.5);
 		cursor: grab;
 		touch-action: none;
+		-webkit-tap-highlight-color: transparent;
 		transform: translate(var(--_x, 0px), -50%);
 		transition:
 			transform 300ms,
@@ -172,8 +173,20 @@ export const sliderStyles = css`
 		right: 0;
 	}
 
-	.handle:focus-visible {
+	/* Keyboard focus only: a finger or mouse also focuses the handle (see _pointerFocus). */
+	.handle:focus-visible:not(.pointer-focus) {
 		box-shadow: 0 0 0 3px var(--_confirmed-color);
+	}
+
+	/* The confirmed text, announced once to screen readers when a slide confirms. */
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
 	}
 
 	.dragging .handle,

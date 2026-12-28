@@ -14,6 +14,11 @@ All notable changes to this project are documented here. The format follows
 - A slide that started before the slider became disabled (the entity entering a
   `disabled_states` state, or the `disabled` property) could still be finished and run
   its action. The slide is now dropped, and nothing fires while disabled.
+- The handle's focus ring stayed on after every touch or click, because pressing the
+  handle focuses it. The ring now shows for keyboard use only.
+- Tapping the handle flashed the browser's tap highlight on mobile.
+- Screen readers were not told when a slide confirmed. The confirmed text is now
+  announced once through a polite status region.
 
 ## [2.2.0] – 2026-11-15
 
