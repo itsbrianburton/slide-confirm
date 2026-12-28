@@ -904,6 +904,21 @@ describe("slide-confirm-slider: theme", () => {
 		expect(el.progress).toBe(0);
 	});
 
+	it.each(["ios", "glow", "tonal", "outline", "arrows", "glass"] as const)(
+		"%s: the confirmed text follows the Home Assistant theme, then confirmed_text_color",
+		async (theme) => {
+			const confirmedText = async (style?: SliderConfig["style"]) => {
+				const { el, root, drag } = await mount(baseConfig({ theme, style, reset_delay: 60_000 }));
+				el.parentElement!.style.setProperty("--text-primary-color", "rgb(1, 2, 3)");
+				await drag(0, 1);
+				expect(root.classList.contains("confirmed")).toBe(true);
+				return getComputedStyle(root.querySelector(".text")!).color;
+			};
+			expect(await confirmedText()).toBe("rgb(1, 2, 3)");
+			expect(await confirmedText({ confirmed_text_color: "rgb(4, 5, 6)" })).toBe("rgb(4, 5, 6)");
+		},
+	);
+
 	it("confirms only on release at the far end of the inset track", async () => {
 		const { el, root, handle, track, pointer, settle, events } = await mount(
 			baseConfig({ theme: "ios" }),

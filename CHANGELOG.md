@@ -44,6 +44,9 @@ All notable changes to this project are documented here. The format follows
   `sunrise`, `outline`, `soft`, `hazard` and `aurora` dimmed it below 4.5:1. Each now
   meets 4.5:1 in light and dark while keeping its relative softness; `glass` follows the
   theme's text colour. `scripts/theme-legibility.mjs` measures it.
+- `ios`, `glow`, `tonal`, `outline`, `arrows` and `glass` ignored `confirmed_text_color` and
+  the Home Assistant theme's `--text-primary-color` for the confirmed text. They now use
+  them, so a theme with a light primary colour can set a dark text colour to go with it.
 
 ## [2.2.0] – 2026-11-15
 
