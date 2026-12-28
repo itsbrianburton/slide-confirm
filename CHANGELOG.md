@@ -47,6 +47,8 @@ All notable changes to this project are documented here. The format follows
 - `ios`, `glow`, `tonal`, `outline`, `arrows` and `glass` ignored `confirmed_text_color` and
   the Home Assistant theme's `--text-primary-color` for the confirmed text. They now use
   them, so a theme with a light primary colour can set a dark text colour to go with it.
+  `glass` also has a softer highlight once confirmed, so its text is as readable as in the
+  other looks.
 
 ## [2.2.0] – 2026-11-15
 

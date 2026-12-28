@@ -285,8 +285,16 @@ export const themeStyles = css`
 		text-shadow: 0 1px 2px color-mix(in srgb, var(--card-background-color, #000) 50%, transparent);
 	}
 
+	/* Once confirmed the highlight stays close to the accent: at 55% white, text on it was
+	   far less readable than on the accent itself. */
 	.theme-glass.confirmed .fill {
-		opacity: 0.9;
+		opacity: 1;
+		background: linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--_accent) 85%, white),
+			var(--_accent) 45%,
+			color-mix(in srgb, var(--_accent) 85%, black)
+		);
 	}
 
 	.theme-glass.confirmed .text {
